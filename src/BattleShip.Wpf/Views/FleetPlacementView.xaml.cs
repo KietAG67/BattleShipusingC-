@@ -1,5 +1,9 @@
 using System.Windows.Controls;
 using System.Windows.Input;
+<<<<<<< HEAD
+=======
+using BattleShip.Domain;
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
 using BattleShip.Wpf.ViewModels;
 
 namespace BattleShip.Wpf.Views
@@ -25,9 +29,15 @@ namespace BattleShip.Wpf.Views
                 return null;
             }
 
+<<<<<<< HEAD
             var column = (int)(position.X / width * 10);
             var row = (int)(position.Y / height * 10);
             return row is >= 0 and < 10 && column is >= 0 and < 10 ? (row, column) : null;
+=======
+            var column = (int)(position.X / width * Board.Size);
+            var row = (int)(position.Y / height * Board.Size);
+            return row is >= 0 and < Board.Size && column is >= 0 and < Board.Size ? (row, column) : null;
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
         }
 
         private void OnGridMouseMove(object sender, MouseEventArgs e)

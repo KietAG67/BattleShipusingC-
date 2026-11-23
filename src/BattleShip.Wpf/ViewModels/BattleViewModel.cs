@@ -1,3 +1,7 @@
+<<<<<<< HEAD
+=======
+using System.Diagnostics;
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
 using System.Windows.Input;
 using System.Windows.Threading;
 using BattleShip.Application;
@@ -16,6 +20,10 @@ namespace BattleShip.Wpf.ViewModels
         private const int TurnSeconds = 30;
         private const int BotThinkMilliseconds = 800;
         private const int EndDelayMilliseconds = 1800;
+<<<<<<< HEAD
+=======
+        private const string UnexpectedErrorMessage = "Something went wrong. Please try again.";
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
 
         private readonly NavigationStore _navigationStore;
         private readonly GameSession _session;
@@ -140,12 +148,22 @@ namespace BattleShip.Wpf.ViewModels
             {
                 await FireAsync();
             }
+<<<<<<< HEAD
             catch (Exception)
             {
                 _busy = false;
                 if (!_closed)
                 {
                     BeginPlayerTurn("Something went wrong. Please try again.");
+=======
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+                _busy = false;
+                if (!_closed)
+                {
+                    BeginPlayerTurn(UnexpectedErrorMessage);
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
                 }
             }
         }
@@ -309,9 +327,16 @@ namespace BattleShip.Wpf.ViewModels
                 await Task.CompletedTask;
 #endif
             }
+<<<<<<< HEAD
             catch (Exception)
             {
                 StatusMessage = "Something went wrong. Please try again.";
+=======
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+                StatusMessage = UnexpectedErrorMessage;
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
             }
             finally
             {

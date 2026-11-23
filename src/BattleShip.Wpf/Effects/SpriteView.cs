@@ -5,7 +5,16 @@ using System.Windows.Media;
 
 namespace BattleShip.Wpf.Effects
 {
+<<<<<<< HEAD
     
+=======
+    /// <summary>
+    /// Image tự phát animation từng frame (sprite sheet).
+    /// - Sprite: tên hiệu ứng ("fire", "explosion", "splash", "missile", "ripple").
+    /// - NextSprite: hiệu ứng chạy tiếp sau khi Sprite (không loop) kết thúc, ví dụ explosion -> fire.
+    /// Chỉ chạy khi control đang hiển thị, nên ô ẩn (Collapsed) sẽ bắt đầu animation đúng lúc được bật lên.
+    /// </summary>
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
     public sealed class SpriteView : Image
     {
         public static readonly DependencyProperty SpriteProperty =
@@ -76,7 +85,11 @@ namespace BattleShip.Wpf.Effects
         {
             _clock.Restart();
 
+<<<<<<< HEAD
             
+=======
+            // Sprite chỉ có 1 frame (ví dụ "ripple") thì không cần chạy animation.
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
             if (_sheet == null || _sheet.Frames.Length <= 1 || _running)
             {
                 return;

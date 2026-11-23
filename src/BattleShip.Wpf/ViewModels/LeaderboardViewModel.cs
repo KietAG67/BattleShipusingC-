@@ -28,4 +28,8 @@ namespace BattleShip.Wpf.ViewModels
             BackToMenuCommand = new RelayCommand(_ => navigationStore.CurrentViewModel = new MainMenuViewModel(navigationStore));
         }
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436

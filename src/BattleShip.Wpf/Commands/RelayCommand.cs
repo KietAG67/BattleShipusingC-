@@ -1,4 +1,3 @@
-using System;
 using System.Windows.Input;
 
 namespace BattleShip.Wpf.Commands
@@ -24,7 +23,11 @@ namespace BattleShip.Wpf.Commands
             remove => CommandManager.RequerySuggested -= value;
         }
 
+<<<<<<< HEAD
     
+=======
+        /// <summary>Báo cho WPF kiểm tra lại CanExecute của mọi nút.</summary>
+>>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
         public static void Refresh() => CommandManager.InvalidateRequerySuggested();
     }
 }
