@@ -43,11 +43,7 @@ namespace BattleShip.Wpf.Effects
                 "explosion" => Load("explosion.png", 9, 15, loop: false),
                 "splash" => Load("splash.png", 4, 10, loop: false),
                 "missile" => Load("missile.png", 4, 15, loop: true),
-<<<<<<< HEAD
-                
-=======
                 // Vệt nước tĩnh để đánh dấu ô bắn trượt sau khi splash chạy xong (frame đầu của splash).
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
                 "ripple" => Load("splash.png", 4, 1, loop: true, firstFrameOnly: true),
                 _ => null,
             };

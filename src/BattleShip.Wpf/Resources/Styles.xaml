@@ -3,15 +3,11 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
-<<<<<<< HEAD
-    
-=======
     <!--
         MỘT style nút duy nhất cho cả game.
         - Mặc định trong suốt: đặt đè lên đúng vị trí nút đã vẽ sẵn trong ảnh nền, chỉ thêm hiệu ứng sáng (màu = Foreground) khi rê chuột/bấm.
         - Muốn vẽ một nút thật (ví dụ bảng chọn độ khó) thì chỉ cần gán Background/Foreground/Content.
     -->
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
     <Style x:Key="OverlayButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
