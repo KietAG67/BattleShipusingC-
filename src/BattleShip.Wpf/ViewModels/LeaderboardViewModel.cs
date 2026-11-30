@@ -59,12 +59,4 @@ namespace BattleShip.Wpf.ViewModels
             }
         }
     }
-<<<<<<< HEAD
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
-=======
-}
->>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453

@@ -1,14 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
 using BattleShip.Domain;
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
-=======
-using BattleShip.Domain;
->>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
 using BattleShip.Wpf.Effects;
 using BattleShip.Wpf.ViewModels;
 
@@ -49,18 +42,8 @@ namespace BattleShip.Wpf.Views
         {
             var boardX = fromPlayer ? EnemyBoardX : PlayerBoardX;
             var target = new Point(
-<<<<<<< HEAD
-<<<<<<< HEAD
-                boardX + ((column + 0.5) * BoardWidth / 10),
-                BoardY + ((row + 0.5) * BoardHeight / 10));
-=======
                 boardX + ((column + 0.5) * BoardWidth / Board.Size),
                 BoardY + ((row + 0.5) * BoardHeight / Board.Size));
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
-=======
-                boardX + ((column + 0.5) * BoardWidth / Board.Size),
-                BoardY + ((row + 0.5) * BoardHeight / Board.Size));
->>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
             var start = fromPlayer ? new Point(120, 800) : new Point(1000, -40);
 
             return MissileFlight.PlayAsync(FxCanvas, start, target, FlightSeconds);

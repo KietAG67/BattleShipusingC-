@@ -3,21 +3,11 @@ using System.Text;
 
 namespace BattleShip.Wpf.Services
 {
-<<<<<<< HEAD
-<<<<<<< HEAD
-    
-=======
-=======
->>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
     /// <summary>
     /// DỮ LIỆU GIẢ cho giai đoạn đầu: tài khoản chỉ nằm trong RAM, tắt app là mất.
     /// Không có tài khoản mẫu nào được viết cứng trong code: hãy bấm "Sign up now" để tạo tài khoản rồi đăng nhập.
     /// Sỹ sẽ thay bằng bản dùng SQL Server (UserRepository) qua AppServices.Auth.
     /// </summary>
-<<<<<<< HEAD
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
-=======
->>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
     public sealed class FakeAuthService : IAuthService
     {
         private const int MinUsernameLength = 3;
@@ -26,17 +16,6 @@ namespace BattleShip.Wpf.Services
 
         private readonly Dictionary<string, string> _users = new(StringComparer.OrdinalIgnoreCase);
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-        public FakeAuthService()
-        {
-            _users["demo"] = Hash("demo123");
-        }
-
-=======
->>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
-=======
->>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
         public AuthResult Login(string username, string password)
         {
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
