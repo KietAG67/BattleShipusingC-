@@ -4,15 +4,21 @@ using System.Windows.Controls;
 namespace BattleShip.Wpf.Helpers
 {
 <<<<<<< HEAD
+<<<<<<< HEAD
     
 =======
+=======
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
     /// <summary>
     /// PasswordBox không cho Binding trực tiếp. Attached property này đồng bộ PasswordBox.Password với ViewModel
     /// để ViewModel không cần biết gì về control.
     /// Dùng: helpers:PasswordBoxAssist.Attach="True"
     ///       helpers:PasswordBoxAssist.BoundPassword="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
     /// </summary>
+<<<<<<< HEAD
 >>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
+=======
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
     public static class PasswordBoxAssist
     {
         public static readonly DependencyProperty AttachProperty =

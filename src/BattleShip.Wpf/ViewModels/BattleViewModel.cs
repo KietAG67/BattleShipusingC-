@@ -1,10 +1,15 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 using System.Diagnostics;
 >>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
+=======
+using System.Diagnostics;
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
 using System.Windows.Input;
 using System.Windows.Threading;
 using BattleShip.Application;
+using BattleShip.Infrastructure;
 using BattleShip.Domain;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Services;
@@ -21,9 +26,13 @@ namespace BattleShip.Wpf.ViewModels
         private const int BotThinkMilliseconds = 800;
         private const int EndDelayMilliseconds = 1800;
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
         private const string UnexpectedErrorMessage = "Something went wrong. Please try again.";
 >>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
+=======
+        private const string UnexpectedErrorMessage = "Something went wrong. Please try again.";
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
 
         private readonly NavigationStore _navigationStore;
         private readonly GameSession _session;
@@ -33,6 +42,7 @@ namespace BattleShip.Wpf.ViewModels
 
         private CellViewModel? _selectedCell;
         private int _playerShots;
+        private Task<long?>? _gameIdTask;
         private int _remaining;
         private bool _busy;
         private bool _closed;
@@ -63,6 +73,8 @@ namespace BattleShip.Wpf.ViewModels
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += OnTick;
+
+            _gameIdTask = StartRecordingAsync();
 
             BeginPlayerTurn("Your turn: pick a cell on Enemy Waters, then press Fire.");
         }
@@ -149,6 +161,7 @@ namespace BattleShip.Wpf.ViewModels
                 await FireAsync();
             }
 <<<<<<< HEAD
+<<<<<<< HEAD
             catch (Exception)
             {
                 _busy = false;
@@ -156,6 +169,8 @@ namespace BattleShip.Wpf.ViewModels
                 {
                     BeginPlayerTurn("Something went wrong. Please try again.");
 =======
+=======
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
             catch (Exception ex)
             {
                 Trace.TraceError(ex.ToString());
@@ -163,7 +178,10 @@ namespace BattleShip.Wpf.ViewModels
                 if (!_closed)
                 {
                     BeginPlayerTurn(UnexpectedErrorMessage);
+<<<<<<< HEAD
 >>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
+=======
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
                 }
             }
         }
@@ -328,15 +346,21 @@ namespace BattleShip.Wpf.ViewModels
 #endif
             }
 <<<<<<< HEAD
+<<<<<<< HEAD
             catch (Exception)
             {
                 StatusMessage = "Something went wrong. Please try again.";
 =======
+=======
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
             catch (Exception ex)
             {
                 Trace.TraceError(ex.ToString());
                 StatusMessage = UnexpectedErrorMessage;
+<<<<<<< HEAD
 >>>>>>> 4d2b98212641dd844f57a01c0b10a5e6524d0436
+=======
+>>>>>>> 4baf69bd36b15b8bd94acd18785953237c940453
             }
             finally
             {
@@ -369,6 +393,7 @@ namespace BattleShip.Wpf.ViewModels
             }
 
             Close();
+            _ = SaveGameAsync(playerWon);
             _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, playerWon, _playerShots, Difficulty);
         }
 
@@ -381,6 +406,7 @@ namespace BattleShip.Wpf.ViewModels
             }
 
             Close();
+            _ = SaveGameAsync(playerWon: false);
             _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, false, _playerShots, Difficulty);
         }
 
@@ -389,6 +415,56 @@ namespace BattleShip.Wpf.ViewModels
             _closed = true;
             _timer.Stop();
             _timer.Tick -= OnTick;
+        }
+
+
+        // ---------- lưu trận vào database ----------
+
+        /// <summary>Tạo bản ghi ván đấu. Không có người đăng nhập hoặc DB lỗi thì bỏ qua, game vẫn chơi được.</summary>
+        private async Task<long?> StartRecordingAsync()
+        {
+            if (AppServices.CurrentUserId is not int userId)
+            {
+                return null;
+            }
+
+            try
+            {
+                return await AppServices.Games.CreateGameAsync(userId, Difficulty, DateTime.UtcNow);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+                return null;
+            }
+        }
+
+        private async Task SaveGameAsync(bool playerWon)
+        {
+            if (_gameIdTask is null)
+            {
+                return;
+            }
+
+            try
+            {
+                var gameId = await _gameIdTask;
+                if (gameId is not long id)
+                {
+                    return;
+                }
+
+                await AppServices.Shots.AddShotsBatchAsync(id, _session.ShotHistory.ToList());
+                await AppServices.Games.CompleteGameAsync(
+                    id,
+                    playerWon ? GameRepository.PlayerWonResult : GameRepository.BotWonResult,
+                    _session.PlayerShotCount,
+                    DateTime.UtcNow);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
         // ---------- tiện ích ----------
