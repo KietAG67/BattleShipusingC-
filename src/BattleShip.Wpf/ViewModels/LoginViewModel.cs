@@ -8,9 +8,11 @@ namespace BattleShip.Wpf.ViewModels
     public class LoginViewModel : ViewModelBase
     {
         private readonly NavigationStore _navigationStore;
-        private readonly IPasswordRecoveryService _passwordRecovery = new PendingPasswordRecoveryService();
+        private readonly IPasswordRecoveryService _passwordRecovery;
         private string _username = string.Empty;
         private string _password = string.Empty;
+        private string? _rememberedUsername;
+        private string? _rememberedToken;
         private bool _rememberMe;
         private string _message = string.Empty;
         private bool _isError;
@@ -19,11 +21,14 @@ namespace BattleShip.Wpf.ViewModels
         public LoginViewModel(NavigationStore navigationStore, string? notice = null)
         {
             _navigationStore = navigationStore;
+            _passwordRecovery = AppServices.PasswordRecovery;
 
-            var rememberedUsername = RememberedUsernameStore.Load();
-            if (!string.IsNullOrEmpty(rememberedUsername))
+            var remembered = RememberedUsernameStore.LoadSession();
+            if (!string.IsNullOrEmpty(remembered?.Username))
             {
-                _username = rememberedUsername;
+                _username = remembered.Username;
+                _rememberedUsername = remembered.Username;
+                _rememberedToken = remembered.RememberToken;
                 _rememberMe = true;
             }
 
@@ -37,12 +42,24 @@ namespace BattleShip.Wpf.ViewModels
             {
                 Show(notice, isError: false);
             }
+            else if (!string.IsNullOrEmpty(_rememberedToken))
+            {
+                Show("Session remembered — press LOGIN to continue.", isError: false);
+            }
         }
 
         public string Username
         {
             get => _username;
-            set => SetField(ref _username, value ?? string.Empty);
+            set
+            {
+                var next = value ?? string.Empty;
+                if (SetField(ref _username, next) &&
+                    !string.Equals(next.Trim(), _rememberedUsername, StringComparison.OrdinalIgnoreCase))
+                {
+                    _rememberedToken = null;
+                }
+            }
         }
 
         /// <summary>Được PasswordBoxAssist đồng bộ từ PasswordBox. Không bao giờ hiển thị lại ra giao diện.</summary>
@@ -60,7 +77,7 @@ namespace BattleShip.Wpf.ViewModels
 
         public bool HasPassword => _password.Length > 0;
 
-        /// <summary>Có ghi nhớ tên đăng nhập trên máy này không (không ghi nhớ mật khẩu).</summary>
+        /// <summary>Ghi nhớ phiên đăng nhập trên máy này bằng token đã hash trong SQL Server (không lưu mật khẩu).</summary>
         public bool RememberMe
         {
             get => _rememberMe;
@@ -89,7 +106,30 @@ namespace BattleShip.Wpf.ViewModels
 
         private void Login()
         {
-            var result = AppServices.Auth.Login(Username, Password);
+            var identifier = Username.Trim();
+
+            var canUseRememberedToken =
+                string.IsNullOrEmpty(Password)
+                && RememberMe
+                && !string.IsNullOrEmpty(_rememberedToken)
+                && string.Equals(identifier, _rememberedUsername, StringComparison.OrdinalIgnoreCase);
+
+            if (canUseRememberedToken)
+            {
+                var tokenResult = AppServices.Auth.LoginWithRememberToken(identifier, _rememberedToken!);
+                if (tokenResult.Success)
+                {
+                    _navigationStore.CurrentViewModel = new MainMenuViewModel(_navigationStore);
+                    return;
+                }
+
+                _rememberedToken = null;
+                RememberedUsernameStore.SaveSession(identifier, rememberToken: null);
+                Show(tokenResult.Message, isError: true);
+                return;
+            }
+
+            var result = AppServices.Auth.Login(identifier, Password);
             if (!result.Success)
             {
                 Show(result.Message, isError: true);
@@ -98,10 +138,21 @@ namespace BattleShip.Wpf.ViewModels
 
             if (RememberMe)
             {
-                RememberedUsernameStore.Save(Username.Trim());
+                if (!string.IsNullOrEmpty(_rememberedToken))
+                {
+                    AppServices.Auth.RevokeRememberToken(_rememberedToken);
+                }
+
+                var newToken = AppServices.Auth.CreateRememberToken();
+                RememberedUsernameStore.SaveSession(identifier, newToken);
             }
             else
             {
+                if (!string.IsNullOrEmpty(_rememberedToken))
+                {
+                    AppServices.Auth.RevokeRememberToken(_rememberedToken);
+                }
+
                 RememberedUsernameStore.Clear();
             }
 

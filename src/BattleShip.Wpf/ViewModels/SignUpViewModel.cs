@@ -32,7 +32,7 @@ namespace BattleShip.Wpf.ViewModels
             set => SetField(ref _username, value ?? string.Empty);
         }
 
-        /// <summary>Hiện tại chỉ kiểm tra định dạng. Database chưa có cột Email (xem GHI_CHU_CHO_THANH_VIEN.md).</summary>
+        /// <summary>Email tài khoản (lưu vào cột dbo.Users.Email, dùng để đăng nhập hoặc khôi phục mật khẩu).</summary>
         public string Email
         {
             get => _email;
@@ -102,7 +102,7 @@ namespace BattleShip.Wpf.ViewModels
                 return;
             }
 
-            var result = AppServices.Auth.Register(Username.Trim(), Password);
+            var result = AppServices.Auth.Register(Username.Trim(), Email.Trim(), Password);
             if (!result.Success)
             {
                 Show(result.Message, isError: true);
