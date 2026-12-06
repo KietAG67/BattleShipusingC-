@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Windows.Input;
 using System.Windows.Threading;
 using BattleShip.Application;
-using BattleShip.Infrastructure;
 using BattleShip.Domain;
+using BattleShip.Infrastructure;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Services;
 using BattleShip.Wpf.Resources;
@@ -388,7 +388,6 @@ namespace BattleShip.Wpf.ViewModels
             _timer.Stop();
             _timer.Tick -= OnTick;
         }
-
 
         // ---------- lưu trận vào database ----------
 

@@ -5,8 +5,8 @@ using System.Text.Json;
 namespace BattleShip.Wpf.Helpers
 {
     /// <summary>
-    /// Ghi nhớ tên đăng nhập trên máy người chơi (file JSON trong AppData\Local).
-    /// Chỉ lưu tên đăng nhập, KHÔNG lưu mật khẩu.
+    /// Ghi nhớ phiên đăng nhập trên máy người chơi (file JSON trong AppData\Local).
+    /// Chỉ lưu tên đăng nhập và token phiên ngẫu nhiên (hash nằm trên SQL Server), KHÔNG bao giờ lưu mật khẩu.
     /// </summary>
     public static class RememberedUsernameStore
     {
@@ -19,7 +19,10 @@ namespace BattleShip.Wpf.Helpers
             FileName);
 
         /// <summary>Tên đã ghi nhớ; null nếu chưa có hoặc file không đọc được.</summary>
-        public static string? Load()
+        public static string? Load() => LoadSession()?.Username;
+
+        /// <summary>Tải thông tin phiên đã ghi nhớ (tên đăng nhập + token).</summary>
+        public static RememberedUser? LoadSession()
         {
             try
             {
@@ -29,7 +32,7 @@ namespace BattleShip.Wpf.Helpers
                 }
 
                 var json = File.ReadAllText(FilePath);
-                return JsonSerializer.Deserialize<RememberedUser>(json)?.Username;
+                return JsonSerializer.Deserialize<RememberedUser>(json);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -38,12 +41,14 @@ namespace BattleShip.Wpf.Helpers
             }
         }
 
-        public static void Save(string username)
+        public static void Save(string username) => SaveSession(username, rememberToken: null);
+
+        public static void SaveSession(string username, string? rememberToken)
         {
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(new RememberedUser(username)));
+                File.WriteAllText(FilePath, JsonSerializer.Serialize(new RememberedUser(username, rememberToken)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -66,6 +71,6 @@ namespace BattleShip.Wpf.Helpers
             }
         }
 
-        public sealed record RememberedUser(string? Username);
+        public sealed record RememberedUser(string? Username, string? RememberToken = null);
     }
 }

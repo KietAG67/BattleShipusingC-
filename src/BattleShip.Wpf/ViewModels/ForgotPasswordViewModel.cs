@@ -60,7 +60,11 @@ namespace BattleShip.Wpf.ViewModels
                 return;
             }
 
-            _navigationStore.CurrentViewModel = new ResetPasswordViewModel(_navigationStore, _passwordRecovery, email);
+            _navigationStore.CurrentViewModel = new ResetPasswordViewModel(
+                _navigationStore,
+                _passwordRecovery,
+                email,
+                result.Message);
         }
 
         private void Show(string message, bool isError)

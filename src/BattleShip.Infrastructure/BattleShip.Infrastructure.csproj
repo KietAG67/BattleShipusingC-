@@ -9,4 +9,8 @@
     <ProjectReference Include="..\BattleShip.Application\BattleShip.Application.csproj" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="appsettings.Development.json" Condition="Exists('appsettings.Development.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
