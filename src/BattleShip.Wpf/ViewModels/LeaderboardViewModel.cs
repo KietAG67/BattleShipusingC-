@@ -7,11 +7,19 @@ using BattleShip.Wpf.Services;
 namespace BattleShip.Wpf.ViewModels
 {
     public class PlayerScore
+{
+    public int Rank { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public int Wins { get; set; }
+
+    public string RankDisplay => Rank switch
     {
-        public int Rank { get; set; }
-        public string Username { get; set; } = string.Empty;
-        public int Wins { get; set; }
-    }
+        1 => "🥇",
+        2 => "🥈",
+        3 => "🥉",
+        _ => $"#{Rank}"
+    };
+}
 
     /// <summary>Bảng xếp hạng lấy từ SQL Server theo số trận thắng.</summary>
     public class LeaderboardViewModel : ViewModelBase
