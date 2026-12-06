@@ -12,6 +12,7 @@ namespace BattleShip.Wpf.ViewModels
             ResultColor = isWin ? "#A6E3A1" : "#F38BA8";
             TotalShots = totalShots;
             ShotsText = $"Shots fired: {totalShots}";
+            DifficultyText = $"Difficulty: {difficulty}";
 
             PlayAgainCommand = new RelayCommand(_ => navigationStore.CurrentViewModel = new FleetPlacementViewModel(navigationStore, difficulty));
             MainMenuCommand = new RelayCommand(_ => navigationStore.CurrentViewModel = new MainMenuViewModel(navigationStore));
@@ -26,7 +27,7 @@ namespace BattleShip.Wpf.ViewModels
         public string ResultColor { get; }
 
         public int TotalShots { get; }
-
+        public string DifficultyText { get; }
         public string ShotsText { get; }
 
         public ICommand PlayAgainCommand { get; }
