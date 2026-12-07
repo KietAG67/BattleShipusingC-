@@ -155,7 +155,10 @@ public sealed class HardBot : IBotStrategy
                         : new Cell(target.Row - offset, target.Column);
 
                     var cells = Board.GetCells(length, start, orientation).ToArray();
-                    if (!IsPlaceable(states, cells) || cells.Any(occupied.Contains))
+                    // Tàu chưa chìm phải còn ít nhất một ô chưa trúng.
+                    if (!IsPlaceable(states, cells)
+                        || cells.Any(occupied.Contains)
+                        || cells.All(cell => states[cell.Row, cell.Column] == CellState.Hit))
                     {
                         continue;
                     }
