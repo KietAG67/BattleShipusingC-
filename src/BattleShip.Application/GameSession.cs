@@ -3,6 +3,8 @@ using BattleShip.Domain;
 
 namespace BattleShip.Application;
 
+public readonly record struct TimeoutShotOutcome(Cell Target, ShotResult Result);
+
 public sealed class GameSession
 {
     public const int TurnTimeLimitSeconds = 30;
@@ -65,13 +67,19 @@ public sealed class GameSession
         return result;
     }
 
-    public void TimeoutTurn()
+    /// <summary>
+    /// Xử lý hết thời gian 30 giây: tự động chọn ngẫu nhiên một ô chưa bắn trên bàn đối phương và thực hiện phát bắn.
+    /// Quy tắc giữ lượt / đổi lượt / thắng thua áp dụng như phát bắn bình thường.
+    /// </summary>
+    public TimeoutShotOutcome TimeoutTurn(Random? random = null)
     {
         if (Status != GameStatus.InProgress)
             throw new InvalidOperationException("Game has not started or has already finished.");
 
-        IsPlayerTurn = !IsPlayerTurn;
-        TurnStartedAtUtc = DateTime.UtcNow;
+        var targetBoard = IsPlayerTurn ? BotBoard : PlayerBoard;
+        var target = PickRandomUnshotCell(targetBoard, random ?? Random.Shared);
+        var result = IsPlayerTurn ? PlayerShoot(target) : BotShoot(target);
+        return new TimeoutShotOutcome(target, result);
     }
 
     public bool IsTurnExpired(DateTime? currentUtc = null)
@@ -83,14 +91,20 @@ public sealed class GameSession
         return (now - TurnStartedAtUtc.Value).TotalSeconds >= TurnTimeLimitSeconds;
     }
 
-    public bool TryTimeoutTurn(DateTime? currentUtc = null)
+    public bool TryTimeoutTurn(out TimeoutShotOutcome outcome, DateTime? currentUtc = null, Random? random = null)
     {
         if (!IsTurnExpired(currentUtc))
+        {
+            outcome = default;
             return false;
+        }
 
-        TimeoutTurn();
+        outcome = TimeoutTurn(random);
         return true;
     }
+
+    public bool TryTimeoutTurn(DateTime? currentUtc = null, Random? random = null) =>
+        TryTimeoutTurn(out _, currentUtc, random);
 
     public void Reset()
     {
@@ -104,6 +118,27 @@ public sealed class GameSession
         FinishedAtUtc = null;
         TurnStartedAtUtc = null;
         _shotHistory.Clear();
+    }
+
+    private static Cell PickRandomUnshotCell(Board board, Random random)
+    {
+        var candidates = new List<Cell>(Board.Size * Board.Size);
+        for (var row = 0; row < Board.Size; row++)
+        {
+            for (var col = 0; col < Board.Size; col++)
+            {
+                var cell = new Cell(row, col);
+                if (!board.WasShot(cell))
+                {
+                    candidates.Add(cell);
+                }
+            }
+        }
+
+        if (candidates.Count == 0)
+            throw new InvalidOperationException("No unshot cells remaining.");
+
+        return candidates[random.Next(candidates.Count)];
     }
 
     private void EnsurePlayerTurn()

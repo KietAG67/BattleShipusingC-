@@ -11,7 +11,7 @@
   - Không được bắn lại ô đã bắn.
   - Bắn trúng -> Tiếp tục lượt bắn.
   - Bắn trượt -> Đổi lượt.
-  - Mỗi lượt giới hạn tối đa 30 giây (hết giờ tính là trượt và đổi lượt).
+  - Mỗi lượt giới hạn tối đa 30 giây (hết giờ hệ thống tự động bắn ngẫu nhiên một ô chưa bắn; trúng tiếp tục lượt, trượt đổi lượt).
   - Tàu chìm khi toàn bộ ô của tàu đó bị bắn trúng.
   - Tiêu diệt toàn bộ hạm đội đối phương là thắng.
 - **Thuật toán Bot:**
