@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using System.Windows.Input;
 using System.Windows.Threading;
 using BattleShip.Application;
 using BattleShip.Domain;
+using BattleShip.Infrastructure;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Services;
+using BattleShip.Wpf.Resources;
 
 namespace BattleShip.Wpf.ViewModels
 {
@@ -16,6 +19,7 @@ namespace BattleShip.Wpf.ViewModels
         private const int TurnSeconds = 30;
         private const int BotThinkMilliseconds = 800;
         private const int EndDelayMilliseconds = 1800;
+        private const string UnexpectedErrorMessage = "Something went wrong. Please try again.";
 
         private readonly NavigationStore _navigationStore;
         private readonly GameSession _session;
@@ -25,6 +29,7 @@ namespace BattleShip.Wpf.ViewModels
 
         private CellViewModel? _selectedCell;
         private int _playerShots;
+        private Task<long?>? _gameIdTask;
         private int _remaining;
         private bool _busy;
         private bool _closed;
@@ -55,6 +60,8 @@ namespace BattleShip.Wpf.ViewModels
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += OnTick;
+
+            _gameIdTask = StartRecordingAsync();
 
             BeginPlayerTurn("Your turn: pick a cell on Enemy Waters, then press Fire.");
         }
@@ -140,12 +147,13 @@ namespace BattleShip.Wpf.ViewModels
             {
                 await FireAsync();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Trace.TraceError(ex.ToString());
                 _busy = false;
                 if (!_closed)
                 {
-                    BeginPlayerTurn("Something went wrong. Please try again.");
+                    BeginPlayerTurn(UnexpectedErrorMessage);
                 }
             }
         }
@@ -182,16 +190,20 @@ namespace BattleShip.Wpf.ViewModels
                 switch (result)
                 {
                     case ShotResult.GameOver:
+                        Sound.PlaySunk();
                         await EndAsync(playerWon: true);
                         break;
                     case ShotResult.Miss:
+                        Sound.PlayMiss();
                         StatusMessage = $"{label}: miss. Enemy turn.";
                         await BotTurnAsync();
                         break;
                     case ShotResult.Sunk:
+                        Sound.PlaySunk();
                         BeginPlayerTurn($"{label}: hit! You sank an enemy ship. Fire again!");
                         break;
                     case ShotResult.Hit:
+                        Sound.PlayHit();
                         BeginPlayerTurn($"{label}: hit! Fire again!");
                         break;
                     default:
@@ -235,11 +247,17 @@ namespace BattleShip.Wpf.ViewModels
                 }
 
                 PlayerBoard.Refresh(_session.PlayerBoard, revealShips: true);
+                switch (result)
+                {
+                case ShotResult.Miss: Sound.PlayMiss(); break;
+                case ShotResult.Hit:  Sound.PlayHit();  break;
+                case ShotResult.Sunk: Sound.PlaySunk(); break;
+                }
 
                 if (result == ShotResult.GameOver)
                 {
-                    await EndAsync(playerWon: false);
-                    return;
+                await EndAsync(playerWon: false);
+                return;
                 }
 
                 var label = Label(cell);
@@ -309,9 +327,10 @@ namespace BattleShip.Wpf.ViewModels
                 await Task.CompletedTask;
 #endif
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                StatusMessage = "Something went wrong. Please try again.";
+                Trace.TraceError(ex.ToString());
+                StatusMessage = UnexpectedErrorMessage;
             }
             finally
             {
@@ -330,6 +349,8 @@ namespace BattleShip.Wpf.ViewModels
 
         private async Task EndAsync(bool playerWon)
         {
+            if (playerWon) Sound.PlayWin();
+            else Sound.PlayLose();
             _timer.Stop();
             TurnLabel = playerWon ? "VICTORY" : "DEFEAT";
             TimerText = "--:--";
@@ -344,6 +365,7 @@ namespace BattleShip.Wpf.ViewModels
             }
 
             Close();
+            _ = SaveGameAsync(playerWon);
             _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, playerWon, _playerShots, Difficulty);
         }
 
@@ -356,6 +378,7 @@ namespace BattleShip.Wpf.ViewModels
             }
 
             Close();
+            _ = SaveGameAsync(playerWon: false);
             _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, false, _playerShots, Difficulty);
         }
 
@@ -364,6 +387,55 @@ namespace BattleShip.Wpf.ViewModels
             _closed = true;
             _timer.Stop();
             _timer.Tick -= OnTick;
+        }
+
+        // ---------- lưu trận vào database ----------
+
+        /// <summary>Tạo bản ghi ván đấu. Không có người đăng nhập hoặc DB lỗi thì bỏ qua, game vẫn chơi được.</summary>
+        private async Task<long?> StartRecordingAsync()
+        {
+            if (AppServices.CurrentUserId is not int userId)
+            {
+                return null;
+            }
+
+            try
+            {
+                return await AppServices.Games.CreateGameAsync(userId, Difficulty, DateTime.UtcNow);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+                return null;
+            }
+        }
+
+        private async Task SaveGameAsync(bool playerWon)
+        {
+            if (_gameIdTask is null)
+            {
+                return;
+            }
+
+            try
+            {
+                var gameId = await _gameIdTask;
+                if (gameId is not long id)
+                {
+                    return;
+                }
+
+                await AppServices.Shots.AddShotsBatchAsync(id, _session.ShotHistory.ToList());
+                await AppServices.Games.CompleteGameAsync(
+                    id,
+                    playerWon ? GameRepository.PlayerWonResult : GameRepository.BotWonResult,
+                    _session.PlayerShotCount,
+                    DateTime.UtcNow);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError(ex.ToString());
+            }
         }
 
         // ---------- tiện ích ----------

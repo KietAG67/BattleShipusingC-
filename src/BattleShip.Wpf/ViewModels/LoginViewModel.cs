@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using BattleShip.Wpf.Commands;
+using BattleShip.Wpf.Helpers;
 using BattleShip.Wpf.Services;
 
 namespace BattleShip.Wpf.ViewModels
@@ -7,23 +8,58 @@ namespace BattleShip.Wpf.ViewModels
     public class LoginViewModel : ViewModelBase
     {
         private readonly NavigationStore _navigationStore;
+        private readonly IPasswordRecoveryService _passwordRecovery;
         private string _username = string.Empty;
         private string _password = string.Empty;
+        private string? _rememberedUsername;
+        private string? _rememberedToken;
+        private bool _rememberMe;
         private string _message = string.Empty;
         private bool _isError;
 
-        public LoginViewModel(NavigationStore navigationStore)
+        /// <param name="notice">Thông báo hiện sẵn, ví dụ sau khi đăng ký hoặc đổi mật khẩu thành công.</param>
+        public LoginViewModel(NavigationStore navigationStore, string? notice = null)
         {
             _navigationStore = navigationStore;
+            _passwordRecovery = AppServices.PasswordRecovery;
+
+            var remembered = RememberedUsernameStore.LoadSession();
+            if (!string.IsNullOrEmpty(remembered?.Username))
+            {
+                _username = remembered.Username;
+                _rememberedUsername = remembered.Username;
+                _rememberedToken = remembered.RememberToken;
+                _rememberMe = true;
+            }
 
             LoginCommand = new RelayCommand(_ => Login());
-            RegisterCommand = new RelayCommand(_ => Register());
+            ToggleRememberCommand = new RelayCommand(_ => RememberMe = !RememberMe);
+            ForgotPasswordCommand = new RelayCommand(_ =>
+                _navigationStore.CurrentViewModel = new ForgotPasswordViewModel(_navigationStore, _passwordRecovery));
+            SignUpCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new SignUpViewModel(_navigationStore));
+
+            if (!string.IsNullOrEmpty(notice))
+            {
+                Show(notice, isError: false);
+            }
+            else if (!string.IsNullOrEmpty(_rememberedToken))
+            {
+                Show("Session remembered — press LOGIN to continue.", isError: false);
+            }
         }
 
         public string Username
         {
             get => _username;
-            set => SetField(ref _username, value ?? string.Empty);
+            set
+            {
+                var next = value ?? string.Empty;
+                if (SetField(ref _username, next) &&
+                    !string.Equals(next.Trim(), _rememberedUsername, StringComparison.OrdinalIgnoreCase))
+                {
+                    _rememberedToken = null;
+                }
+            }
         }
 
         /// <summary>Được PasswordBoxAssist đồng bộ từ PasswordBox. Không bao giờ hiển thị lại ra giao diện.</summary>
@@ -41,6 +77,13 @@ namespace BattleShip.Wpf.ViewModels
 
         public bool HasPassword => _password.Length > 0;
 
+        /// <summary>Ghi nhớ phiên đăng nhập trên máy này bằng token đã hash trong SQL Server (không lưu mật khẩu).</summary>
+        public bool RememberMe
+        {
+            get => _rememberMe;
+            set => SetField(ref _rememberMe, value);
+        }
+
         public string Message
         {
             get => _message;
@@ -55,24 +98,65 @@ namespace BattleShip.Wpf.ViewModels
 
         public ICommand LoginCommand { get; }
 
-        public ICommand RegisterCommand { get; }
+        public ICommand ToggleRememberCommand { get; }
+
+        public ICommand ForgotPasswordCommand { get; }
+
+        public ICommand SignUpCommand { get; }
 
         private void Login()
         {
-            var result = AppServices.Auth.Login(Username, Password);
+            var identifier = Username.Trim();
+
+            var canUseRememberedToken =
+                string.IsNullOrEmpty(Password)
+                && RememberMe
+                && !string.IsNullOrEmpty(_rememberedToken)
+                && string.Equals(identifier, _rememberedUsername, StringComparison.OrdinalIgnoreCase);
+
+            if (canUseRememberedToken)
+            {
+                var tokenResult = AppServices.Auth.LoginWithRememberToken(identifier, _rememberedToken!);
+                if (tokenResult.Success)
+                {
+                    _navigationStore.CurrentViewModel = new MainMenuViewModel(_navigationStore);
+                    return;
+                }
+
+                _rememberedToken = null;
+                RememberedUsernameStore.SaveSession(identifier, rememberToken: null);
+                Show(tokenResult.Message, isError: true);
+                return;
+            }
+
+            var result = AppServices.Auth.Login(identifier, Password);
             if (!result.Success)
             {
                 Show(result.Message, isError: true);
                 return;
             }
 
-            _navigationStore.CurrentViewModel = new MainMenuViewModel(_navigationStore);
-        }
+            if (RememberMe)
+            {
+                if (!string.IsNullOrEmpty(_rememberedToken))
+                {
+                    AppServices.Auth.RevokeRememberToken(_rememberedToken);
+                }
 
-        private void Register()
-        {
-            var result = AppServices.Auth.Register(Username, Password);
-            Show(result.Message, isError: !result.Success);
+                var newToken = AppServices.Auth.CreateRememberToken();
+                RememberedUsernameStore.SaveSession(identifier, newToken);
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(_rememberedToken))
+                {
+                    AppServices.Auth.RevokeRememberToken(_rememberedToken);
+                }
+
+                RememberedUsernameStore.Clear();
+            }
+
+            _navigationStore.CurrentViewModel = new MainMenuViewModel(_navigationStore);
         }
 
         private void Show(string message, bool isError)
