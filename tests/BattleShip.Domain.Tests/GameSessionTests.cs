@@ -257,12 +257,12 @@ public class GameSessionTests
 
     private static Cell FindNextUnshotWaterCell(Board board)
     {
-        for (var row = Fleet.Default.Count; row < Board.Size; row++)
+        for (var row = 0; row < Board.Size; row++)
         {
             for (var col = 0; col < Board.Size; col++)
             {
                 var cell = new Cell(row, col);
-                if (!board.WasShot(cell))
+                if (!board.WasShot(cell) && !board.Ships.Any(ship => ship.Contains(cell)))
                 {
                     return cell;
                 }
