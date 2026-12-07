@@ -175,40 +175,7 @@ namespace BattleShip.Wpf.ViewModels
             {
                 var result = _session.PlayerShoot(cell);
                 _playerShots++;
-
-                await LaunchMissileAsync(fromPlayer: true, cell);
-                if (_closed)
-                {
-                    return;
-                }
-
-                ClearSelection();
-                EnemyBoard.Refresh(_session.BotBoard, revealShips: false);
-                RevealSunkShips();
-
-                switch (result)
-                {
-                    case ShotResult.GameOver:
-                        Sound.PlaySunk();
-                        await EndAsync(playerWon: true);
-                        break;
-                    case ShotResult.Miss:
-                        Sound.PlayMiss();
-                        StatusMessage = $"{label}: miss. Enemy turn.";
-                        await BotTurnAsync();
-                        break;
-                    case ShotResult.Sunk:
-                        Sound.PlaySunk();
-                        BeginPlayerTurn($"{label}: hit! You sank an enemy ship. Fire again!");
-                        break;
-                    case ShotResult.Hit:
-                        Sound.PlayHit();
-                        BeginPlayerTurn($"{label}: hit! Fire again!");
-                        break;
-                    default:
-                        BeginPlayerTurn($"{label} was already fired at. Pick another cell.");
-                        break;
-                }
+                await CompletePlayerShotAsync(cell, result, fromTimeout: false);
             }
             finally
             {
@@ -238,16 +205,20 @@ namespace BattleShip.Wpf.ViewModels
             switch (result)
             {
                 case ShotResult.GameOver:
+                    Sound.PlaySunk();
                     await EndAsync(playerWon: true);
                     break;
                 case ShotResult.Miss:
+                    Sound.PlayMiss();
                     StatusMessage = $"{prefix}: miss. Enemy turn.";
                     await BotTurnAsync();
                     break;
                 case ShotResult.Sunk:
+                    Sound.PlaySunk();
                     BeginPlayerTurn($"{prefix}: hit! You sank an enemy ship. Fire again!");
                     break;
                 case ShotResult.Hit:
+                    Sound.PlayHit();
                     BeginPlayerTurn($"{prefix}: hit! Fire again!");
                     break;
                 default:
