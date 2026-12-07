@@ -195,6 +195,29 @@ public class BotTests
         Assert.Contains(target, new Cell(5, 6).Neighbors4());
     }
 
+    [Fact]
+    public void HardIgnoresPlacementsMadeEntirelyOfHits()
+    {
+        // E5 và F5 đã trúng. Không được giải thích chúng bằng một Destroyer dọc E5-F5,
+        // vì tàu trúng đủ mọi ô thì phải đã chìm.
+        var board = new Board();
+        board.PlaceShip("Carrier", 5, new Cell(5, 0), Orientation.Horizontal);
+        board.PlaceShip("Battleship", 4, new Cell(6, 5), Orientation.Horizontal);
+        board.PlaceShip("Cruiser", 3, new Cell(6, 2), Orientation.Vertical);
+        board.PlaceShip("Submarine", 3, new Cell(0, 0), Orientation.Vertical);
+        board.PlaceShip("Destroyer", 2, new Cell(4, 3), Orientation.Horizontal);
+
+        board.Shoot(new Cell(4, 4)); // E5 trúng
+        board.Shoot(new Cell(4, 5)); // E6 trượt
+        board.Shoot(new Cell(5, 4)); // F5 trúng
+        board.Shoot(new Cell(3, 4)); // D5 trượt
+        board.Shoot(new Cell(6, 4)); // G5 trượt
+
+        var target = new HardBot(new Random(1)).ChooseTarget(board);
+
+        Assert.Equal(new Cell(5, 5), target); // F6
+    }
+
     // ----- Độ khó tăng dần -----
 
     [Fact]
