@@ -6,6 +6,7 @@
         Title="BattleShip" Height="800" Width="1180" MinHeight="560" MinWidth="800"
         Background="#08162B" WindowStartupLocation="CenterScreen">
     <Window.Resources>
+       
         <DataTemplate DataType="{x:Type viewmodels:LoginViewModel}">
             <views:LoginView/>
         </DataTemplate>
@@ -35,5 +36,19 @@
         </DataTemplate>
     </Window.Resources>
 
-    <ContentControl Content="{Binding CurrentViewModel}"/>
-</Window>
+        <Grid>
+    <ContentControl Content="{Binding CurrentViewModel}" />
+
+    <Button Style="{StaticResource OverlayButton}"
+            Command="{Binding ToggleSoundCommand}"
+            Content="{Binding SoundLabel}"
+            Background="#99000000"
+            Foreground="White"
+            Padding="12,6"
+            FontWeight="SemiBold"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Margin="12"
+            Panel.ZIndex="100"/>
+        </Grid>
+        </Window>
