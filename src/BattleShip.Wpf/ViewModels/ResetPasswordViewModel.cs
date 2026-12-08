@@ -15,11 +15,7 @@ namespace BattleShip.Wpf.ViewModels
         private string _message = string.Empty;
         private bool _isError;
 
-        public ResetPasswordViewModel(
-            NavigationStore navigationStore,
-            IPasswordRecoveryService passwordRecovery,
-            string email,
-            string? notice = null)
+        public ResetPasswordViewModel(NavigationStore navigationStore, IPasswordRecoveryService passwordRecovery, string email)
         {
             _navigationStore = navigationStore;
             _passwordRecovery = passwordRecovery;
@@ -27,11 +23,6 @@ namespace BattleShip.Wpf.ViewModels
 
             ConfirmCommand = new RelayCommand(_ => Confirm());
             LoginCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new LoginViewModel(_navigationStore));
-
-            if (!string.IsNullOrEmpty(notice))
-            {
-                Show(notice, isError: false);
-            }
         }
 
         public string VerificationCode

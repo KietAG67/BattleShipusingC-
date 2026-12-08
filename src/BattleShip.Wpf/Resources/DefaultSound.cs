@@ -76,4 +76,4 @@ namespace BattleShip.Wpf.Resources
             }
         }
     }
-}
+}

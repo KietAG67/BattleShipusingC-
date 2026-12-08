@@ -2,11 +2,10 @@ using System.Diagnostics;
 using System.Windows.Input;
 using System.Windows.Threading;
 using BattleShip.Application;
-using BattleShip.Domain;
 using BattleShip.Infrastructure;
+using BattleShip.Domain;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Services;
-using BattleShip.Wpf.Resources;
 
 namespace BattleShip.Wpf.ViewModels
 {
@@ -167,6 +166,7 @@ namespace BattleShip.Wpf.ViewModels
 
             var target = _selectedCell!;
             var cell = target.Cell;
+            var label = target.Label;
 
             SetBusy(true);
             _timer.Stop();
@@ -175,7 +175,36 @@ namespace BattleShip.Wpf.ViewModels
             {
                 var result = _session.PlayerShoot(cell);
                 _playerShots++;
-                await CompletePlayerShotAsync(cell, result, fromTimeout: false);
+
+                await LaunchMissileAsync(fromPlayer: true, cell);
+                if (_closed)
+                {
+                    return;
+                }
+
+                ClearSelection();
+                EnemyBoard.Refresh(_session.BotBoard, revealShips: false);
+                RevealSunkShips();
+
+                switch (result)
+                {
+                    case ShotResult.GameOver:
+                        await EndAsync(playerWon: true);
+                        break;
+                    case ShotResult.Miss:
+                        StatusMessage = $"{label}: miss. Enemy turn.";
+                        await BotTurnAsync();
+                        break;
+                    case ShotResult.Sunk:
+                        BeginPlayerTurn($"{label}: hit! You sank an enemy ship. Fire again!");
+                        break;
+                    case ShotResult.Hit:
+                        BeginPlayerTurn($"{label}: hit! Fire again!");
+                        break;
+                    default:
+                        BeginPlayerTurn($"{label} was already fired at. Pick another cell.");
+                        break;
+                }
             }
             finally
             {
@@ -184,46 +213,6 @@ namespace BattleShip.Wpf.ViewModels
                 {
                     RefreshFireState();
                 }
-            }
-        }
-
-        private async Task CompletePlayerShotAsync(Cell cell, ShotResult result, bool fromTimeout)
-        {
-            var label = Label(cell);
-            var prefix = fromTimeout ? $"Time is up! Auto-fired at {label}" : label;
-
-            await LaunchMissileAsync(fromPlayer: true, cell);
-            if (_closed)
-            {
-                return;
-            }
-
-            ClearSelection();
-            EnemyBoard.Refresh(_session.BotBoard, revealShips: false);
-            RevealSunkShips();
-
-            switch (result)
-            {
-                case ShotResult.GameOver:
-                    Sound.PlaySunk();
-                    await EndAsync(playerWon: true);
-                    break;
-                case ShotResult.Miss:
-                    Sound.PlayMiss();
-                    StatusMessage = $"{prefix}: miss. Enemy turn.";
-                    await BotTurnAsync();
-                    break;
-                case ShotResult.Sunk:
-                    Sound.PlaySunk();
-                    BeginPlayerTurn($"{prefix}: hit! You sank an enemy ship. Fire again!");
-                    break;
-                case ShotResult.Hit:
-                    Sound.PlayHit();
-                    BeginPlayerTurn($"{prefix}: hit! Fire again!");
-                    break;
-                default:
-                    BeginPlayerTurn($"{label} was already fired at. Pick another cell.");
-                    break;
             }
         }
 
@@ -253,17 +242,11 @@ namespace BattleShip.Wpf.ViewModels
                 }
 
                 PlayerBoard.Refresh(_session.PlayerBoard, revealShips: true);
-                switch (result)
-                {
-                case ShotResult.Miss: Sound.PlayMiss(); break;
-                case ShotResult.Hit:  Sound.PlayHit();  break;
-                case ShotResult.Sunk: Sound.PlaySunk(); break;
-                }
 
                 if (result == ShotResult.GameOver)
                 {
-                await EndAsync(playerWon: false);
-                return;
+                    await EndAsync(playerWon: false);
+                    return;
                 }
 
                 var label = Label(cell);
@@ -318,22 +301,17 @@ namespace BattleShip.Wpf.ViewModels
 
         private async Task OnTimeoutAsync()
         {
-            if (_closed || _session.Status != GameStatus.InProgress || !_session.IsPlayerTurn)
-            {
-                return;
-            }
-
             SetBusy(true);
             try
             {
                 ClearSelection();
 #if HAS_TURN_TIMEOUT
-                // Hết 30 giây: tự động bắn ngẫu nhiên một ô chưa bắn (luật nằm trong GameSession.TimeoutTurn).
-                var outcome = _session.TimeoutTurn();
-                _playerShots++;
-                await CompletePlayerShotAsync(outcome.Target, outcome.Result, fromTimeout: true);
+                // Cần Sỹ thêm GameSession.TimeoutTurn(): coi như bắn trượt và chuyển lượt cho bot.
+                _session.TimeoutTurn();
+                StatusMessage = "Time is up! You lose your turn.";
+                await BotTurnAsync();
 #else
-                // GameSession hiện chưa có hàm xử lý hết giờ nên UI chỉ báo và cho đếm lại 30 giây.
+                // GameSession hiện chưa có hàm đổi lượt khi hết giờ nên UI chỉ báo và cho đếm lại 30 giây.
                 BeginPlayerTurn("Time is up!");
                 await Task.CompletedTask;
 #endif
@@ -341,10 +319,7 @@ namespace BattleShip.Wpf.ViewModels
             catch (Exception ex)
             {
                 Trace.TraceError(ex.ToString());
-                if (!_closed)
-                {
-                    BeginPlayerTurn(UnexpectedErrorMessage);
-                }
+                StatusMessage = UnexpectedErrorMessage;
             }
             finally
             {
@@ -363,8 +338,6 @@ namespace BattleShip.Wpf.ViewModels
 
         private async Task EndAsync(bool playerWon)
         {
-            if (playerWon) Sound.PlayWin();
-            else Sound.PlayLose();
             _timer.Stop();
             TurnLabel = playerWon ? "VICTORY" : "DEFEAT";
             TimerText = "--:--";
@@ -402,6 +375,7 @@ namespace BattleShip.Wpf.ViewModels
             _timer.Stop();
             _timer.Tick -= OnTick;
         }
+
 
         // ---------- lưu trận vào database ----------
 
