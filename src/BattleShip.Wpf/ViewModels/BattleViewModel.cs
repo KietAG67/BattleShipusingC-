@@ -2,11 +2,10 @@ using System.Diagnostics;
 using System.Windows.Input;
 using System.Windows.Threading;
 using BattleShip.Application;
-using BattleShip.Domain;
 using BattleShip.Infrastructure;
+using BattleShip.Domain;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Services;
-using BattleShip.Wpf.Resources;
 
 namespace BattleShip.Wpf.ViewModels
 {
@@ -190,20 +189,16 @@ namespace BattleShip.Wpf.ViewModels
                 switch (result)
                 {
                     case ShotResult.GameOver:
-                        Sound.PlaySunk();
                         await EndAsync(playerWon: true);
                         break;
                     case ShotResult.Miss:
-                        Sound.PlayMiss();
                         StatusMessage = $"{label}: miss. Enemy turn.";
                         await BotTurnAsync();
                         break;
                     case ShotResult.Sunk:
-                        Sound.PlaySunk();
                         BeginPlayerTurn($"{label}: hit! You sank an enemy ship. Fire again!");
                         break;
                     case ShotResult.Hit:
-                        Sound.PlayHit();
                         BeginPlayerTurn($"{label}: hit! Fire again!");
                         break;
                     default:
@@ -247,17 +242,11 @@ namespace BattleShip.Wpf.ViewModels
                 }
 
                 PlayerBoard.Refresh(_session.PlayerBoard, revealShips: true);
-                switch (result)
-                {
-                case ShotResult.Miss: Sound.PlayMiss(); break;
-                case ShotResult.Hit:  Sound.PlayHit();  break;
-                case ShotResult.Sunk: Sound.PlaySunk(); break;
-                }
 
                 if (result == ShotResult.GameOver)
                 {
-                await EndAsync(playerWon: false);
-                return;
+                    await EndAsync(playerWon: false);
+                    return;
                 }
 
                 var label = Label(cell);
@@ -349,8 +338,6 @@ namespace BattleShip.Wpf.ViewModels
 
         private async Task EndAsync(bool playerWon)
         {
-            if (playerWon) Sound.PlayWin();
-            else Sound.PlayLose();
             _timer.Stop();
             TurnLabel = playerWon ? "VICTORY" : "DEFEAT";
             TimerText = "--:--";
@@ -388,6 +375,7 @@ namespace BattleShip.Wpf.ViewModels
             _timer.Stop();
             _timer.Tick -= OnTick;
         }
+
 
         // ---------- lưu trận vào database ----------
 

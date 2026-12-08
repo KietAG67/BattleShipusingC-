@@ -4,8 +4,9 @@ using System.Text;
 namespace BattleShip.Wpf.Services
 {
     /// <summary>
-    /// DỮ LIỆU GIẢ (lưu trong RAM) dùng cho kiểm thử offline không cần SQL Server.
-    /// Mặc định ứng dụng dùng SqlAuthService trong AppServices.
+    /// DỮ LIỆU GIẢ cho giai đoạn đầu: tài khoản chỉ nằm trong RAM, tắt app là mất.
+    /// Không có tài khoản mẫu nào được viết cứng trong code: hãy bấm "Sign up now" để tạo tài khoản rồi đăng nhập.
+    /// Sỹ sẽ thay bằng bản dùng SQL Server (UserRepository) qua AppServices.Auth.
     /// </summary>
     public sealed class FakeAuthService : IAuthService
     {
@@ -13,34 +14,23 @@ namespace BattleShip.Wpf.Services
         private const int MaxUsernameLength = 50;
         private const int MinPasswordLength = 6;
 
-        private sealed record FakeUser(string Username, string Email, string PasswordHash);
+        private readonly Dictionary<string, string> _users = new(StringComparer.OrdinalIgnoreCase);
 
-        private readonly Dictionary<string, FakeUser> _users = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, string> _rememberTokens = new(StringComparer.Ordinal);
-        private string? _currentUsername;
-
-        public AuthResult Login(string usernameOrEmail, string password)
+        public AuthResult Login(string username, string password)
         {
-            if (string.IsNullOrWhiteSpace(usernameOrEmail) || string.IsNullOrEmpty(password))
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
             {
                 return new AuthResult(false, "Please enter your username and password.");
             }
 
-            var user = FindUser(usernameOrEmail.Trim());
-            if (user is null || user.PasswordHash != Hash(password))
-            {
-                _currentUsername = null;
-                return new AuthResult(false, "Incorrect username or password.");
-            }
-
-            _currentUsername = user.Username;
-            return new AuthResult(true, "Login successful.");
+            return _users.TryGetValue(username.Trim(), out var hash) && hash == Hash(password)
+                ? new AuthResult(true, "Login successful.")
+                : new AuthResult(false, "Incorrect username or password.");
         }
 
-        public AuthResult Register(string username, string email, string password)
+        public AuthResult Register(string username, string password)
         {
             var name = username?.Trim() ?? string.Empty;
-            var normalizedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
 
             if (name.Length < MinUsernameLength || name.Length > MaxUsernameLength)
             {
@@ -57,58 +47,8 @@ namespace BattleShip.Wpf.Services
                 return new AuthResult(false, "This username is already taken.");
             }
 
-            if (normalizedEmail.Length > 0 && _users.Values.Any(u => u.Email.Equals(normalizedEmail, StringComparison.OrdinalIgnoreCase)))
-            {
-                return new AuthResult(false, "This email address is already registered.");
-            }
-
-            _users[name] = new FakeUser(name, normalizedEmail, Hash(password));
+            _users[name] = Hash(password);
             return new AuthResult(true, "Account created! Press LOGIN to continue.");
-        }
-
-        public AuthResult LoginWithRememberToken(string usernameOrEmail, string token)
-        {
-            var user = FindUser(usernameOrEmail?.Trim() ?? string.Empty);
-            if (user is null || string.IsNullOrWhiteSpace(token) ||
-                !_rememberTokens.TryGetValue(token, out var owner) ||
-                !owner.Equals(user.Username, StringComparison.OrdinalIgnoreCase))
-            {
-                return new AuthResult(false, "Saved session has expired. Please enter your password.");
-            }
-
-            _currentUsername = user.Username;
-            return new AuthResult(true, "Login successful.");
-        }
-
-        public string? CreateRememberToken()
-        {
-            if (string.IsNullOrEmpty(_currentUsername))
-            {
-                return null;
-            }
-
-            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-            _rememberTokens[token] = _currentUsername;
-            return token;
-        }
-
-        public void RevokeRememberToken(string token)
-        {
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                _rememberTokens.Remove(token);
-            }
-        }
-
-        private FakeUser? FindUser(string identifier)
-        {
-            if (_users.TryGetValue(identifier, out var byName))
-            {
-                return byName;
-            }
-
-            return _users.Values.FirstOrDefault(u =>
-                u.Email.Length > 0 && u.Email.Equals(identifier, StringComparison.OrdinalIgnoreCase));
         }
 
         private static string Hash(string password)

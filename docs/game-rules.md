@@ -15,7 +15,7 @@
 - Bắn trúng được tiếp tục bắn.
 - Bắn trượt thì đổi lượt.
 - Khi toàn bộ ô của một tàu bị bắn trúng, hệ thống thông báo tàu đã bị tiêu diệt.
-- Mỗi lượt có tối đa 30 giây. Hết thời gian được xử lý như một phát bắn trượt và chuyển lượt.
+- Mỗi lượt có tối đa 30 giây. Hết thời gian hệ thống tự động bắn ngẫu nhiên một ô chưa bắn (trúng tiếp tục lượt, trượt đổi lượt).
 - Vị trí tàu của bot không hiển thị cho người chơi; bot chỉ được dùng thông tin từ các phát bắn đã thực hiện.
 
 ## Kết thúc và điểm

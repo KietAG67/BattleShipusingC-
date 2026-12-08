@@ -1,8 +1,9 @@
 namespace BattleShip.Wpf.Services
 {
     /// <summary>
-    /// Luồng quên mật khẩu: tạo mã xác minh (lưu hash trong dbo.PasswordResetTokens) rồi đặt lại mật khẩu.
-    /// Mặc định dùng SqlPasswordRecoveryService qua AppServices.PasswordRecovery.
+    /// Luồng quên mật khẩu: gửi mã xác minh qua email rồi đặt lại mật khẩu.
+    /// Cần cột Email và bảng mã xác minh trong database (phần của Sỹ).
+    /// Hiện LoginViewModel dùng PendingPasswordRecoveryService; khi Sỹ xong thì thay bằng lớp thật.
     /// </summary>
     public interface IPasswordRecoveryService
     {

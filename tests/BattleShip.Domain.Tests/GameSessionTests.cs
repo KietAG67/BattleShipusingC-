@@ -41,16 +41,97 @@ public class GameSessionTests
     }
 
     [Fact]
-    public void TimeoutTurnSwitchesTurnBetweenPlayerAndBot()
+    public void TimeoutTurnFiresAtAnUnshotCellAndRecordsShot()
     {
         var session = CreateReadySession();
         Assert.True(session.IsPlayerTurn);
 
-        session.TimeoutTurn();
-        Assert.False(session.IsPlayerTurn);
+        var outcome = session.TimeoutTurn(new Random(42));
 
-        session.TimeoutTurn();
+        Assert.True(outcome.Target.IsInside());
+        Assert.True(session.BotBoard.WasShot(outcome.Target));
+        Assert.Equal(1, session.PlayerShotCount);
+        Assert.Single(session.ShotHistory);
+        Assert.Equal(outcome.Target, session.ShotHistory[0].Target);
+        Assert.Equal(outcome.Result, session.ShotHistory[0].Result);
+
+        if (outcome.Result == ShotResult.Miss)
+        {
+            Assert.False(session.IsPlayerTurn);
+        }
+        else
+        {
+            Assert.True(session.IsPlayerTurn);
+        }
+    }
+
+    [Fact]
+    public void TimeoutTurnSwitchesTurnWhenRandomShotMisses()
+    {
+        var session = CreateReadySession();
+
+        // Tìm seed sao cho ô ngẫu nhiên đầu tiên rơi vào ô nước (hàng >= Fleet.Default.Count)
+        var missSeed = FindSeedForPredicate(session.BotBoard, cell => cell.Row >= Fleet.Default.Count);
+        var outcome = session.TimeoutTurn(new Random(missSeed));
+
+        Assert.Equal(ShotResult.Miss, outcome.Result);
+        Assert.False(session.IsPlayerTurn);
+        Assert.Equal(1, session.PlayerShotCount);
+    }
+
+    [Fact]
+    public void TimeoutTurnKeepsTurnWhenRandomShotHitsShip()
+    {
+        var session = CreateReadySession();
+
+        // Tìm seed sao cho ô ngẫu nhiên đầu tiên rơi vào tàu ở hàng 0 (Carrier: cột 0..4)
+        var hitSeed = FindSeedForPredicate(session.BotBoard, cell => cell.Row == 0 && cell.Column < Fleet.Default[0].Length);
+        var outcome = session.TimeoutTurn(new Random(hitSeed));
+
+        Assert.Equal(ShotResult.Hit, outcome.Result);
         Assert.True(session.IsPlayerTurn);
+        Assert.Equal(1, session.PlayerShotCount);
+    }
+
+    [Fact]
+    public void TimeoutTurnWinsGameWhenOnlyFinalShipCellRemains()
+    {
+        var session = CreateReadySession();
+        var finalShipCell = new Cell(Fleet.Default.Count - 1, Fleet.Default[^1].Length - 1);
+
+        // Bắn trước tất cả các ô còn lại trên bàn đối phương trừ ô cuối cùng của tàu cuối
+        for (var row = 0; row < Board.Size; row++)
+        {
+            for (var col = 0; col < Board.Size; col++)
+            {
+                var cell = new Cell(row, col);
+                if (cell == finalShipCell)
+                {
+                    continue;
+                }
+
+                // Nếu trúng -> vẫn lượt player; nếu trượt -> cho bot bắn 1 ô nước để trả lượt lại player
+                if (!session.IsPlayerTurn)
+                {
+                    var botWater = FindNextUnshotWaterCell(session.PlayerBoard);
+                    session.BotShoot(botWater);
+                }
+
+                session.PlayerShoot(cell);
+            }
+        }
+
+        if (!session.IsPlayerTurn)
+        {
+            session.BotShoot(FindNextUnshotWaterCell(session.PlayerBoard));
+        }
+
+        var outcome = session.TimeoutTurn(new Random(1));
+
+        Assert.Equal(finalShipCell, outcome.Target);
+        Assert.Equal(ShotResult.GameOver, outcome.Result);
+        Assert.Equal(GameStatus.PlayerWon, session.Status);
+        Assert.NotNull(session.FinishedAtUtc);
     }
 
     [Fact]
@@ -62,16 +143,17 @@ public class GameSessionTests
     }
 
     [Fact]
-    public void TryTimeoutTurnAppliesAfterThirtySeconds()
+    public void TryTimeoutTurnAppliesRandomShotAfterThirtySeconds()
     {
         var session = CreateReadySession();
         var turnStart = session.TurnStartedAtUtc!.Value;
 
-        Assert.False(session.TryTimeoutTurn(turnStart.AddSeconds(29)));
-        Assert.True(session.IsPlayerTurn);
+        Assert.False(session.TryTimeoutTurn(out _, turnStart.AddSeconds(29), new Random(42)));
+        Assert.Equal(0, session.PlayerShotCount);
 
-        Assert.True(session.TryTimeoutTurn(turnStart.AddSeconds(GameSession.TurnTimeLimitSeconds)));
-        Assert.False(session.IsPlayerTurn);
+        Assert.True(session.TryTimeoutTurn(out var outcome, turnStart.AddSeconds(GameSession.TurnTimeLimitSeconds), new Random(42)));
+        Assert.Equal(1, session.PlayerShotCount);
+        Assert.True(session.BotBoard.WasShot(outcome.Target));
     }
 
     [Fact]
@@ -144,5 +226,49 @@ public class GameSessionTests
             board.PlaceShip(name, length, new Cell(row, 0), Orientation.Horizontal);
             row++;
         }
+    }
+
+    private static int FindSeedForPredicate(Board board, Func<Cell, bool> predicate)
+    {
+        var candidates = new List<Cell>(Board.Size * Board.Size);
+        for (var row = 0; row < Board.Size; row++)
+        {
+            for (var col = 0; col < Board.Size; col++)
+            {
+                var cell = new Cell(row, col);
+                if (!board.WasShot(cell))
+                {
+                    candidates.Add(cell);
+                }
+            }
+        }
+
+        for (var seed = 0; seed < 10_000; seed++)
+        {
+            var picked = candidates[new Random(seed).Next(candidates.Count)];
+            if (predicate(picked))
+            {
+                return seed;
+            }
+        }
+
+        throw new InvalidOperationException("No matching seed found.");
+    }
+
+    private static Cell FindNextUnshotWaterCell(Board board)
+    {
+        for (var row = 0; row < Board.Size; row++)
+        {
+            for (var col = 0; col < Board.Size; col++)
+            {
+                var cell = new Cell(row, col);
+                if (!board.WasShot(cell) && !board.Ships.Any(ship => ship.Contains(cell)))
+                {
+                    return cell;
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No unshot water cells available.");
     }
 }
