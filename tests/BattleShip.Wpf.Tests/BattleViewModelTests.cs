@@ -64,6 +64,21 @@ public class BattleViewModelTests
         Assert.True(Assert.IsType<ResultViewModel>(navigation.CurrentViewModel).IsWin);
     }
 
+    [Fact]
+    public void TheTurnClockStopsWhileTheSurrenderDialogIsOpen()
+    {
+        var viewModel = new BattleViewModel(new NavigationStore(), CreateReadySession(), "Easy");
+        Assert.Equal("00:30", viewModel.TimerText);
+
+        viewModel.SetPaused(true);
+        viewModel.OnTick(null, EventArgs.Empty);
+        Assert.Equal("00:30", viewModel.TimerText);
+
+        viewModel.SetPaused(false);
+        viewModel.OnTick(null, EventArgs.Empty);
+        Assert.Equal("00:29", viewModel.TimerText);
+    }
+
     private static GameSession CreateReadySession()
     {
         var session = new GameSession();

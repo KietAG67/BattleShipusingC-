@@ -30,6 +30,7 @@ namespace BattleShip.Wpf.ViewModels
         private int _remaining;
         private bool _busy;
         private bool _closed;
+        private bool _paused;
         private string _turnLabel = "YOUR TURN";
         private string _timerText = "00:30";
         private string _statusMessage = string.Empty;
@@ -289,9 +290,12 @@ namespace BattleShip.Wpf.ViewModels
             RefreshFireState();
         }
 
-        private void OnTick(object? sender, EventArgs e)
+        /// <summary>Tạm dừng đồng hồ lượt, ví dụ khi hộp thoại đầu hàng đang mở (DispatcherTimer vẫn chạy trong hộp thoại).</summary>
+        public void SetPaused(bool paused) => _paused = paused;
+
+        internal void OnTick(object? sender, EventArgs e)
         {
-            if (_busy || _closed)
+            if (_busy || _closed || _paused)
             {
                 return;
             }
