@@ -18,7 +18,7 @@ namespace BattleShip.Wpf.Helpers
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.UriSource = new Uri($"pack://application:,,,/Assets/{relativePath}", UriKind.Absolute);
+            image.UriSource = new Uri($"pack://application:,,,/BattleShip.Wpf;component/Assets/{relativePath}", UriKind.Absolute);
             image.EndInit();
             image.Freeze();
 

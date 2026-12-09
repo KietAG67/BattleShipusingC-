@@ -37,7 +37,7 @@ Tài liệu chi tiết: `docs/context-architecture.md`, `docs/context-core-rules
 
 - Bàn 10x10. Hạm đội: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.
 - Tàu đặt ngang/dọc; được chạm cạnh/góc; không chồng nhau, không vượt biên.
-- Không bắn lại ô cũ. Trúng thì được bắn tiếp, trượt thì đổi lượt. Mỗi lượt tối đa 30 giây (hết giờ tính là trượt).
+- Không bắn lại ô cũ. Trúng thì được bắn tiếp, trượt thì đổi lượt. Mỗi lượt tối đa 30 giây (hết giờ thì tự bắn ngẫu nhiên một ô chưa bắn; trúng tiếp tục lượt, trượt đổi lượt).
 - Tàu chìm khi mọi ô bị trúng; tiêu diệt cả hạm đội đối phương là thắng.
 - Bot không được đọc vị trí tàu ẩn của đối thủ. Chỉ dùng thông tin các phát bắn công khai.
 - Hard bot: probability heatmap + hunt-target + BFS gom vùng trúng. Không dùng Minimax (thông tin không đầy đủ).

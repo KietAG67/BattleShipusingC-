@@ -22,6 +22,18 @@ namespace BattleShip.Wpf.Resources
 
         public static void PlaySunk() => PlayWav("sunk.wav");
 
+        public static void PlayWin() => PlaySystemSound(SystemSounds.Asterisk);
+
+        public static void PlayLose() => PlaySystemSound(SystemSounds.Hand);
+
+        private static void PlaySystemSound(SystemSound sound)
+        {
+            if (IsSoundEnabled)
+            {
+                sound.Play();
+            }
+        }
+
         private static void PlayWav(string wavFileName)
         {
             if (!IsSoundEnabled) return;
