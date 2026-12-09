@@ -8,6 +8,8 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>BattleShip.Wpf</RootNamespace>
     <AssemblyName>BattleShip.Wpf</AssemblyName>
+    <ApplicationIcon>Assets\App\BattleShip.ico</ApplicationIcon>
+    <Product>BattleShip</Product>
   </PropertyGroup>
 
   <ItemGroup>

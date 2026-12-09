@@ -93,3 +93,5 @@ $RECYCLE.BIN/
 
 # NCrunch
 _NCrunch_*/
+
+dist/
