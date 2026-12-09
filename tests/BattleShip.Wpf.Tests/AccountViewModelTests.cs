@@ -76,6 +76,34 @@ public sealed class AccountViewModelTests : IDisposable
         Assert.IsType<MainMenuViewModel>(_navigation.CurrentViewModel);
     }
 
+    [Fact]
+    public void LoginButtonsAreLockedWhileWaitingForTheDatabase()
+    {
+        _auth.PendingLogin = new TaskCompletionSource<AuthResult>();
+        var login = new LoginViewModel(_navigation) { Username = "player", Password = "test-password" };
+
+        login.LoginCommand.Execute(null);
+
+        Assert.False(login.LoginCommand.CanExecute(null));
+        Assert.False(login.SignUpCommand.CanExecute(null));
+        Assert.Null(_navigation.CurrentViewModel);
+
+        // xunit chờ lệnh async void xong mới kết thúc test, nên phải trả lời nốt yêu cầu đang treo.
+        _auth.PendingLogin.SetResult(new AuthResult(false, "wrong password"));
+        Assert.True(login.LoginCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void AConnectionFailureKeepsTheRememberedSession()
+    {
+        RememberedUsernameStore.SaveSession("player", FakeAuth.Token);
+        _auth.TokenResult = new AuthResult(false, "offline", IsUnavailable: true);
+
+        new LoginViewModel(_navigation).LoginCommand.Execute(null);
+
+        Assert.Equal(FakeAuth.Token, RememberedUsernameStore.LoadSession()?.RememberToken);
+    }
+
     private sealed class FakeAuth : IAuthService
     {
         public const string Token = "test-token";
@@ -84,33 +112,37 @@ public sealed class AccountViewModelTests : IDisposable
 
         public string? UsedToken { get; private set; }
 
-        public AuthResult Login(string usernameOrEmail, string password) => new(true, "ok");
+        public TaskCompletionSource<AuthResult>? PendingLogin { get; set; }
 
-        public AuthResult Register(string username, string email, string password)
+        public AuthResult TokenResult { get; set; } = new(true, "ok");
+
+        public Task<AuthResult> LoginAsync(string usernameOrEmail, string password) =>
+            PendingLogin?.Task ?? Task.FromResult(new AuthResult(true, "ok"));
+
+        public Task<AuthResult> RegisterAsync(string username, string email, string password)
         {
             RegisteredEmail = email;
-            return new AuthResult(true, "ok");
+            return Task.FromResult(new AuthResult(true, "ok"));
         }
 
-        public AuthResult LoginWithRememberToken(string usernameOrEmail, string token)
+        public Task<AuthResult> LoginWithRememberTokenAsync(string usernameOrEmail, string token)
         {
             UsedToken = token;
-            return new AuthResult(true, "ok");
+            return Task.FromResult(TokenResult);
         }
 
-        public string? CreateRememberToken() => Token;
+        public Task<string?> CreateRememberTokenAsync() => Task.FromResult<string?>(Token);
 
-        public void RevokeRememberToken(string token)
-        {
-        }
+        public Task RevokeRememberTokenAsync(string token) => Task.CompletedTask;
     }
 
     private sealed class FakeRecovery : IPasswordRecoveryService
     {
         public const string Notice = "Verification code (local mode): 000000";
 
-        public AuthResult SendVerificationCode(string email) => new(true, Notice);
+        public Task<AuthResult> SendVerificationCodeAsync(string email) => Task.FromResult(new AuthResult(true, Notice));
 
-        public AuthResult ResetPassword(string email, string verificationCode, string newPassword) => new(true, "ok");
+        public Task<AuthResult> ResetPasswordAsync(string email, string verificationCode, string newPassword) =>
+            Task.FromResult(new AuthResult(true, "ok"));
     }
 }

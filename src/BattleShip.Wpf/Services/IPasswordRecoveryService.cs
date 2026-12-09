@@ -6,8 +6,8 @@ namespace BattleShip.Wpf.Services
     /// </summary>
     public interface IPasswordRecoveryService
     {
-        AuthResult SendVerificationCode(string email);
+        Task<AuthResult> SendVerificationCodeAsync(string email);
 
-        AuthResult ResetPassword(string email, string verificationCode, string newPassword);
+        Task<AuthResult> ResetPasswordAsync(string email, string verificationCode, string newPassword);
     }
 }

@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using BattleShip.Application.Interfaces;
 using Microsoft.Data.SqlClient;
+using RepositoryResult = BattleShip.Application.Interfaces.AuthResult;
 
 namespace BattleShip.Wpf.Services
 {
     /// <summary>
     /// Đăng nhập/đăng ký và duy trì phiên (Remember me) bằng SQL Server (UserRepository, mật khẩu được hash).
-    /// Lỗi kết nối được báo lại cho người dùng thay vì làm app crash.
+    /// Truy vấn chạy trên luồng nền; lỗi kết nối được báo lại cho người dùng thay vì làm app crash.
     /// </summary>
     public sealed class SqlAuthService : IAuthService
     {
@@ -20,27 +21,27 @@ namespace BattleShip.Wpf.Services
         /// <summary>Id người dùng đang đăng nhập; null khi chưa đăng nhập.</summary>
         public int? CurrentUserId { get; private set; }
 
-        public AuthResult Login(string usernameOrEmail, string password)
+        public async Task<AuthResult> LoginAsync(string usernameOrEmail, string password)
         {
-            var result = RunAuth(() => _users.LoginAsync(usernameOrEmail, password));
-            CurrentUserId = result.Success ? result.User?.Id : null;
-            return new AuthResult(result.Success, result.Message);
+            var (result, user) = await RunAsync(() => _users.LoginAsync(usernameOrEmail, password));
+            CurrentUserId = user?.Id;
+            return result;
         }
 
-        public AuthResult Register(string username, string email, string password)
+        public async Task<AuthResult> RegisterAsync(string username, string email, string password)
         {
-            var result = RunAuth(() => _users.RegisterAsync(username, email, password));
-            return new AuthResult(result.Success, result.Message);
+            var (result, _) = await RunAsync(() => _users.RegisterAsync(username, email, password));
+            return result;
         }
 
-        public AuthResult LoginWithRememberToken(string usernameOrEmail, string token)
+        public async Task<AuthResult> LoginWithRememberTokenAsync(string usernameOrEmail, string token)
         {
-            var result = RunAuth(() => _users.LoginWithRememberTokenAsync(usernameOrEmail, token));
-            CurrentUserId = result.Success ? result.User?.Id : null;
-            return new AuthResult(result.Success, result.Message);
+            var (result, user) = await RunAsync(() => _users.LoginWithRememberTokenAsync(usernameOrEmail, token));
+            CurrentUserId = user?.Id;
+            return result;
         }
 
-        public string? CreateRememberToken()
+        public async Task<string?> CreateRememberTokenAsync()
         {
             if (CurrentUserId is not int userId)
             {
@@ -49,7 +50,7 @@ namespace BattleShip.Wpf.Services
 
             try
             {
-                var session = Task.Run(() => _users.CreateRememberTokenAsync(userId)).GetAwaiter().GetResult();
+                var session = await Task.Run(() => _users.CreateRememberTokenAsync(userId));
                 return session.Success ? session.Token : null;
             }
             catch (SqlException ex)
@@ -59,7 +60,7 @@ namespace BattleShip.Wpf.Services
             }
         }
 
-        public void RevokeRememberToken(string token)
+        public async Task RevokeRememberTokenAsync(string token)
         {
             if (string.IsNullOrWhiteSpace(token))
             {
@@ -68,7 +69,7 @@ namespace BattleShip.Wpf.Services
 
             try
             {
-                Task.Run(() => _users.RevokeRememberTokenAsync(token)).GetAwaiter().GetResult();
+                await Task.Run(() => _users.RevokeRememberTokenAsync(token));
             }
             catch (SqlException ex)
             {
@@ -76,17 +77,17 @@ namespace BattleShip.Wpf.Services
             }
         }
 
-        private static BattleShip.Application.Interfaces.AuthResult RunAuth(
-            Func<Task<BattleShip.Application.Interfaces.AuthResult>> action)
+        private static async Task<(AuthResult Result, UserRecord? User)> RunAsync(Func<Task<RepositoryResult>> action)
         {
             try
             {
-                return Task.Run(action).GetAwaiter().GetResult();
+                var result = await Task.Run(action);
+                return (new AuthResult(result.Success, result.Message), result.Success ? result.User : null);
             }
             catch (SqlException ex)
             {
                 Trace.TraceError(ex.ToString());
-                return new BattleShip.Application.Interfaces.AuthResult(false, DatabaseErrors.Describe(ex));
+                return (new AuthResult(false, DatabaseErrors.Describe(ex), IsUnavailable: true), null);
             }
         }
     }

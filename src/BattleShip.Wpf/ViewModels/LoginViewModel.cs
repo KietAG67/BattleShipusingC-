@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Input;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Helpers;
@@ -32,11 +33,15 @@ namespace BattleShip.Wpf.ViewModels
                 _rememberMe = true;
             }
 
-            LoginCommand = new RelayCommand(_ => Login());
+            var login = new AsyncRelayCommand(LoginAsync, ShowUnexpectedError);
+            LoginCommand = login;
             ToggleRememberCommand = new RelayCommand(_ => RememberMe = !RememberMe);
-            ForgotPasswordCommand = new RelayCommand(_ =>
-                _navigationStore.CurrentViewModel = new ForgotPasswordViewModel(_navigationStore, _passwordRecovery));
-            SignUpCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new SignUpViewModel(_navigationStore));
+            ForgotPasswordCommand = new RelayCommand(
+                _ => _navigationStore.CurrentViewModel = new ForgotPasswordViewModel(_navigationStore, _passwordRecovery),
+                _ => !login.IsRunning);
+            SignUpCommand = new RelayCommand(
+                _ => _navigationStore.CurrentViewModel = new SignUpViewModel(_navigationStore),
+                _ => !login.IsRunning);
 
             if (!string.IsNullOrEmpty(notice))
             {
@@ -104,7 +109,7 @@ namespace BattleShip.Wpf.ViewModels
 
         public ICommand SignUpCommand { get; }
 
-        private void Login()
+        private async Task LoginAsync()
         {
             var identifier = Username.Trim();
 
@@ -116,20 +121,25 @@ namespace BattleShip.Wpf.ViewModels
 
             if (canUseRememberedToken)
             {
-                var tokenResult = AppServices.Auth.LoginWithRememberToken(identifier, _rememberedToken!);
+                var tokenResult = await AppServices.Auth.LoginWithRememberTokenAsync(identifier, _rememberedToken!);
                 if (tokenResult.Success)
                 {
                     _navigationStore.CurrentViewModel = new MainMenuViewModel(_navigationStore);
                     return;
                 }
 
-                _rememberedToken = null;
-                RememberedUsernameStore.SaveSession(identifier, rememberToken: null);
+                // Chỉ bỏ phiên đã nhớ khi database thật sự từ chối token, không phải khi mất kết nối.
+                if (!tokenResult.IsUnavailable)
+                {
+                    _rememberedToken = null;
+                    RememberedUsernameStore.SaveSession(identifier, rememberToken: null);
+                }
+
                 Show(tokenResult.Message, isError: true);
                 return;
             }
 
-            var result = AppServices.Auth.Login(identifier, Password);
+            var result = await AppServices.Auth.LoginAsync(identifier, Password);
             if (!result.Success)
             {
                 Show(result.Message, isError: true);
@@ -140,23 +150,29 @@ namespace BattleShip.Wpf.ViewModels
             {
                 if (!string.IsNullOrEmpty(_rememberedToken))
                 {
-                    AppServices.Auth.RevokeRememberToken(_rememberedToken);
+                    await AppServices.Auth.RevokeRememberTokenAsync(_rememberedToken);
                 }
 
-                var newToken = AppServices.Auth.CreateRememberToken();
+                var newToken = await AppServices.Auth.CreateRememberTokenAsync();
                 RememberedUsernameStore.SaveSession(identifier, newToken);
             }
             else
             {
                 if (!string.IsNullOrEmpty(_rememberedToken))
                 {
-                    AppServices.Auth.RevokeRememberToken(_rememberedToken);
+                    await AppServices.Auth.RevokeRememberTokenAsync(_rememberedToken);
                 }
 
                 RememberedUsernameStore.Clear();
             }
 
             _navigationStore.CurrentViewModel = new MainMenuViewModel(_navigationStore);
+        }
+
+        private void ShowUnexpectedError(Exception exception)
+        {
+            Trace.TraceError(exception.ToString());
+            Show("Something went wrong. Please try again.", isError: true);
         }
 
         private void Show(string message, bool isError)
