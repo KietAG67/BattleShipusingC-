@@ -156,7 +156,7 @@ public sealed class GameRepository : IGameRepository, ILeaderboardRepository
                 COUNT(g.Id) AS TotalGames,
                 ISNULL(MIN(CASE WHEN g.Result IN (N'PlayerWon', N'Win') AND g.Shots > 0 THEN g.Shots END), 0) AS BestShots
             FROM dbo.Users u
-            LEFT JOIN dbo.Games g ON g.UserId = u.Id
+            INNER JOIN dbo.Games g ON g.UserId = u.Id AND g.Result <> N'InProgress'
             GROUP BY u.Id, u.Username
             ORDER BY Wins DESC,
                      CASE WHEN MIN(CASE WHEN g.Result IN (N'PlayerWon', N'Win') AND g.Shots > 0 THEN g.Shots END) IS NULL THEN 1 ELSE 0 END ASC,

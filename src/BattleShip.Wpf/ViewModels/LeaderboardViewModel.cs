@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows.Input;
+using Microsoft.Data.SqlClient;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Services;
 
@@ -52,10 +53,15 @@ namespace BattleShip.Wpf.ViewModels
 
                 StatusMessage = TopPlayers.Count == 0 ? "No games played yet." : string.Empty;
             }
+            catch (SqlException ex)
+            {
+                Trace.TraceError(ex.ToString());
+                StatusMessage = DatabaseErrors.Describe(ex);
+            }
             catch (Exception ex)
             {
                 Trace.TraceError(ex.ToString());
-                StatusMessage = "Cannot load the leaderboard. Check that SQL Server is running.";
+                StatusMessage = "Cannot load the leaderboard.";
             }
         }
     }

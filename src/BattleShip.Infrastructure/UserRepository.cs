@@ -167,6 +167,7 @@ public sealed class UserRepository : IUserRepository
     public const int MaxEmailLength = 255;
     public const int MinPasswordLength = 6;
     public const int ResetCodeLifetimeMinutes = 15;
+    public const int MaxResetCodeAttempts = 5;
     public const int RememberTokenLifetimeDays = 30;
 
     private static readonly Regex EmailPattern = new(
@@ -483,8 +484,8 @@ public sealed class UserRepository : IUserRepository
         var nowUtc = DateTime.UtcNow;
 
         const string findLatestTokenSql = """
-            SELECT TOP (1) Id, CodeHash, ExpiresAt
-            FROM dbo.PasswordResetTokens
+            SELECT TOP (1) Id, CodeHash, FailedAttempts
+            FROM dbo.PasswordResetTokens WITH (UPDLOCK)
             WHERE UserId = @UserId
               AND UsedAt IS NULL
               AND ExpiresAt > @NowUtc
@@ -503,6 +504,13 @@ public sealed class UserRepository : IUserRepository
             WHERE Id = @TokenId;
             """;
 
+        const string recordFailureSql = """
+            UPDATE dbo.PasswordResetTokens
+            SET FailedAttempts = FailedAttempts + 1,
+                UsedAt = CASE WHEN FailedAttempts + 1 >= @MaxAttempts THEN @NowUtc ELSE NULL END
+            WHERE Id = @TokenId;
+            """;
+
         const string revokeRememberTokensSql = """
             UPDATE dbo.UserRememberTokens
             SET RevokedAt = @NowUtc
@@ -515,8 +523,9 @@ public sealed class UserRepository : IUserRepository
 
         try
         {
-            long tokenId;
-            string storedCodeHash;
+            long? tokenId = null;
+            var storedCodeHash = string.Empty;
+            var failedAttempts = 0;
 
             await using (var findCommand = new SqlCommand(findLatestTokenSql, connection, transaction))
             {
@@ -524,20 +533,37 @@ public sealed class UserRepository : IUserRepository
                 findCommand.Parameters.Add(new SqlParameter("@NowUtc", SqlDbType.DateTime2) { Value = nowUtc });
 
                 await using var reader = await findCommand.ExecuteReaderAsync(cancellationToken);
-                if (!await reader.ReadAsync(cancellationToken))
+                if (await reader.ReadAsync(cancellationToken))
                 {
-                    await transaction.RollbackAsync(cancellationToken);
-                    return new AuthResult(false, "Verification code has expired or does not exist. Request a new code.");
+                    tokenId = reader.GetInt64(0);
+                    storedCodeHash = reader.GetString(1);
+                    failedAttempts = reader.GetInt32(2);
                 }
+            }
 
-                tokenId = reader.GetInt64(0);
-                storedCodeHash = reader.GetString(1);
+            // Chỉ rollback sau khi reader đã đóng, nếu không SqlClient ném InvalidOperationException.
+            if (tokenId is null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return new AuthResult(false, "Verification code has expired or does not exist. Request a new code.");
             }
 
             if (!PasswordHasher.Verify(trimmedCode, storedCodeHash))
             {
-                await transaction.RollbackAsync(cancellationToken);
-                return new AuthResult(false, "Invalid verification code.");
+                await using (var failureCommand = new SqlCommand(recordFailureSql, connection, transaction))
+                {
+                    failureCommand.Parameters.Add(new SqlParameter("@MaxAttempts", SqlDbType.Int) { Value = MaxResetCodeAttempts });
+                    failureCommand.Parameters.Add(new SqlParameter("@NowUtc", SqlDbType.DateTime2) { Value = nowUtc });
+                    failureCommand.Parameters.Add(new SqlParameter("@TokenId", SqlDbType.BigInt) { Value = tokenId });
+                    await failureCommand.ExecuteNonQueryAsync(cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                return new AuthResult(
+                    false,
+                    failedAttempts + 1 >= MaxResetCodeAttempts
+                        ? "Too many wrong codes. Request a new code."
+                        : "Invalid verification code.");
             }
 
             var newPasswordHash = PasswordHasher.Hash(newPassword);

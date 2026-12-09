@@ -10,8 +10,6 @@ namespace BattleShip.Wpf.Services
     /// </summary>
     public sealed class SqlAuthService : IAuthService
     {
-        private const string DbUnavailableMessage = "Cannot connect to the database. Check that SQL Server is running.";
-
         private readonly IUserRepository _users;
 
         public SqlAuthService(IUserRepository users)
@@ -88,7 +86,7 @@ namespace BattleShip.Wpf.Services
             catch (SqlException ex)
             {
                 Trace.TraceError(ex.ToString());
-                return new BattleShip.Application.Interfaces.AuthResult(false, DbUnavailableMessage);
+                return new BattleShip.Application.Interfaces.AuthResult(false, DatabaseErrors.Describe(ex));
             }
         }
     }

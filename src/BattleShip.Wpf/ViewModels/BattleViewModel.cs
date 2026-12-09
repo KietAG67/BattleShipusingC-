@@ -27,7 +27,6 @@ namespace BattleShip.Wpf.ViewModels
         private readonly HashSet<Ship> _revealedEnemyShips = new();
 
         private CellViewModel? _selectedCell;
-        private Task<long?>? _gameIdTask;
         private int _remaining;
         private bool _busy;
         private bool _closed;
@@ -58,8 +57,6 @@ namespace BattleShip.Wpf.ViewModels
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += OnTick;
-
-            _gameIdTask = StartRecordingAsync();
 
             BeginPlayerTurn("Your turn: pick a cell on Enemy Waters, then press Fire.");
         }
@@ -400,46 +397,31 @@ namespace BattleShip.Wpf.ViewModels
 
         // ---------- lưu trận vào database ----------
 
-        /// <summary>Tạo bản ghi ván đấu. Không có người đăng nhập hoặc DB lỗi thì bỏ qua, game vẫn chơi được.</summary>
-        private async Task<long?> StartRecordingAsync()
-        {
-            if (AppServices.CurrentUserId is not int userId)
-            {
-                return null;
-            }
-
-            try
-            {
-                return await AppServices.Games.CreateGameAsync(userId, Difficulty, DateTime.UtcNow);
-            }
-            catch (Exception ex)
-            {
-                Trace.TraceError(ex.ToString());
-                return null;
-            }
-        }
-
+        /// <summary>
+        /// Chỉ lưu khi trận đã kết thúc, nên thoát giữa trận không để lại bản ghi dở.
+        /// Không có người đăng nhập hoặc DB lỗi thì bỏ qua, game vẫn chơi được.
+        /// </summary>
         private async Task SaveGameAsync(bool playerWon)
         {
-            if (_gameIdTask is null)
+            if (AppServices.CurrentUserId is not int userId)
             {
                 return;
             }
 
             try
             {
-                var gameId = await _gameIdTask;
-                if (gameId is not long id)
-                {
-                    return;
-                }
+                var finishedAtUtc = _session.FinishedAtUtc ?? DateTime.UtcNow;
+                var gameId = await AppServices.Games.CreateGameAsync(
+                    userId,
+                    Difficulty,
+                    _session.StartedAtUtc ?? finishedAtUtc);
 
-                await AppServices.Shots.AddShotsBatchAsync(id, _session.ShotHistory.ToList());
+                await AppServices.Shots.AddShotsBatchAsync(gameId, _session.ShotHistory.ToList());
                 await AppServices.Games.CompleteGameAsync(
-                    id,
+                    gameId,
                     playerWon ? GameRepository.PlayerWonResult : GameRepository.BotWonResult,
                     _session.PlayerShotCount,
-                    DateTime.UtcNow);
+                    finishedAtUtc);
             }
             catch (Exception ex)
             {

@@ -14,8 +14,6 @@ namespace BattleShip.Wpf.Services
     /// </summary>
     public sealed class SqlPasswordRecoveryService : IPasswordRecoveryService
     {
-        private const string DbUnavailableMessage = "Cannot connect to the database. Check that SQL Server is running.";
-
         private readonly IUserRepository _users;
 
         public SqlPasswordRecoveryService(IUserRepository users)
@@ -49,7 +47,7 @@ namespace BattleShip.Wpf.Services
             catch (SqlException ex)
             {
                 Trace.TraceError(ex.ToString());
-                return new AuthResult(false, DbUnavailableMessage);
+                return new AuthResult(false, DatabaseErrors.Describe(ex));
             }
             catch (SmtpException ex)
             {
@@ -70,7 +68,7 @@ namespace BattleShip.Wpf.Services
             catch (SqlException ex)
             {
                 Trace.TraceError(ex.ToString());
-                return new AuthResult(false, DbUnavailableMessage);
+                return new AuthResult(false, DatabaseErrors.Describe(ex));
             }
         }
 

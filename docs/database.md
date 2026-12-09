@@ -7,17 +7,20 @@ Database mặc định là `BattleShipDb` trên SQL Server Express.
 Chạy lần lượt các script theo thứ tự số:
 
 ```powershell
-sqlcmd -S .\SQLEXPRESS -E -i database\001_initial.sql
-sqlcmd -S .\SQLEXPRESS -E -i database\002_add_email_and_auth_tokens.sql
-sqlcmd -S .\SQLEXPRESS -E -i database\003_seed_team_users.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\001_initial.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\002_add_email_and_auth_tokens.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\003_seed_team_users.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\004_reset_attempts_and_email_index.sql
 ```
+
+Tham số `-I` bật `QUOTED_IDENTIFIER`, bắt buộc cho index chống trùng email. Script `003` chỉ thêm tài khoản của nhóm.
 
 Hoặc mở từng script bằng SQL Server Management Studio (SSMS) và nhấn **Execute**. Các script đều idempotent nên có thể chạy lại an toàn.
 
 ## Bảng
 
 - `Users`: tài khoản (`Username`, `Email`, `PasswordHash`, `CreatedAt`). Hỗ trợ đăng nhập bằng `Username` hoặc `Email`.
-- `PasswordResetTokens`: mã xác minh quên mật khẩu (lưu dạng hash `CodeHash`, hết hạn sau 15 phút UTC, chỉ dùng 1 lần).
+- `PasswordResetTokens`: mã xác minh quên mật khẩu (lưu dạng hash `CodeHash`, hết hạn sau 15 phút UTC, chỉ dùng 1 lần, bị hủy sau 5 lần nhập sai).
 - `UserRememberTokens`: token duy trì đăng nhập cho tính năng **Remember me** (lưu dạng SHA-256 `TokenHash`, hết hạn sau 30 ngày UTC, có thể thu hồi).
 - `Games`: người chơi, độ khó, kết quả, thời gian và số phát bắn.
 - `Shots`: actor, tọa độ, kết quả và thời điểm của từng phát bắn.

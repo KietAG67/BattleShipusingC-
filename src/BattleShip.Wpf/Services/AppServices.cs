@@ -25,6 +25,8 @@ namespace BattleShip.Wpf.Services
         public static ILeaderboardRepository Leaderboard { get; set; } = GameRepo;
 
         /// <summary>Id người chơi hiện tại; null nếu dùng service giả hoặc chưa đăng nhập.</summary>
-        public static int? CurrentUserId => SqlAuth.CurrentUserId;
+        public static int? CurrentUserId => CurrentUserIdProvider();
+
+        internal static Func<int?> CurrentUserIdProvider { get; set; } = () => SqlAuth.CurrentUserId;
     }
 }

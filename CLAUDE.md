@@ -9,7 +9,10 @@ dotnet restore
 dotnet build
 dotnet test
 dotnet run --project src/BattleShip.Wpf/BattleShip.Wpf.csproj
-sqlcmd -S .\SQLEXPRESS -E -i database\001_initial.sql   # khởi tạo database
+# khởi tạo database (003 chỉ seed tài khoản nhóm, tuỳ chọn)
+sqlcmd -S .\SQLEXPRESS -E -I -i database\001_initial.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\002_add_email_and_auth_tokens.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\004_reset_attempts_and_email_index.sql
 ```
 
 Trước khi tạo PR phải chạy: `dotnet restore`, `dotnet build`, `dotnet test`, `git diff --check`. Domain và Application build/test được mà không cần SQL Server.
