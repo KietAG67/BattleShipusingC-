@@ -78,7 +78,8 @@ Khi đổi luật, model dùng chung, interface hoặc schema: cập nhật tài
 
 ## Lưu ý trạng thái hiện tại
 
-- `Infrastructure` mới chỉ có cấu hình, chưa có repository SQL Server.
-- `GameSession` chưa có timer 30 giây; bot tự xếp tàu hiện nằm ở `RandomFleetPlacer` trong WPF.
-- WPF đã có các màn hình MVVM, nhưng đăng nhập dùng `FakeAuthService` và bảng xếp hạng là dữ liệu giả.
-- Bot Easy/Medium/Hard (`RandomBot`, `HuntTargetBot`, `ProbabilityBot`) hoàn thành ở nhánh `feature/domain-and-bots`; kiểm tra xem đã merge vào `dev` chưa trước khi dựa vào chúng.
+- Đăng nhập, đăng ký, quên mật khẩu, Remember me, lưu trận và bảng xếp hạng đã dùng SQL Server (`Infrastructure`); cần chạy đủ script `database/001`–`004` với `sqlcmd -I`.
+- `GameSession` đã có timer 30 giây (`TimeoutTurn`) và `Surrender`; bot tự xếp tàu vẫn nằm ở `RandomFleetPlacer` trong WPF.
+- Bot Easy/Medium/Hard (`EasyBot`, `MediumBot`, `HardBot`) đã có trong `Application`.
+- `tests/BattleShip.Wpf.Tests` kiểm tra ViewModel (cần Windows); `tests/BattleShip.Domain.Tests` kiểm tra Domain và Application.
+- Chưa làm: màn Loading (`LoadingView`) chưa gắn vào luồng; đổi ngôn ngữ chỉ áp dụng cho màn Cài đặt.
