@@ -15,6 +15,12 @@
                 <Button Style="{StaticResource OverlayButton}" Canvas.Left="303" Canvas.Top="480" Width="430" Height="75"
                         Command="{Binding ExitCommand}"/>
 
+                <!-- Ảnh nền không có sẵn nút Cài đặt nên vẽ nút thật, cùng màu với ba nút trên -->
+                <Button Style="{StaticResource OverlayButton}" Canvas.Left="303" Canvas.Top="578" Width="430" Height="50"
+                        Background="#1F3556" BorderBrush="#4A6A96" BorderThickness="1" Command="{Binding SettingsCommand}">
+                    <TextBlock Text="SETTINGS" FontSize="24" FontWeight="Bold" Foreground="White"/>
+                </Button>
+
                 <!-- Bảng chọn độ khó (hiện sau khi bấm START GAME) -->
                 <Grid Canvas.Left="0" Canvas.Top="0" Width="1040" Height="762"
                       Visibility="{Binding IsDifficultyOpen, Converter={StaticResource BoolToVis}}">

@@ -1,11 +1,16 @@
-using System;
+using System.Diagnostics;
 using System.IO;
-using System.Media;
+using System.Windows.Media;
+using BattleShip.Wpf.Services;
 
 namespace BattleShip.Wpf.Resources
 {
+    /// <summary>Hiệu ứng âm thanh; âm lượng và tắt tiếng lấy từ màn Cài đặt.</summary>
     public static class Sound
     {
+        private static readonly Dictionary<string, MediaPlayer> Players = new();
+
+        /// <summary>Test đặt false để không phát tiếng.</summary>
         public static bool IsSoundEnabled { get; set; } = true;
 
         public static readonly string SoundFolder =
@@ -16,41 +21,41 @@ namespace BattleShip.Wpf.Resources
             DefaultSound.EnsureCreated();
         }
 
-        public static void PlayHit() => PlayWav("hit.wav");
+        public static void PlayHit() => Play("hit.wav");
 
-        public static void PlayMiss() => PlayWav("miss.wav");
+        public static void PlayMiss() => Play("miss.wav");
 
-        public static void PlaySunk() => PlayWav("sunk.wav");
+        public static void PlaySunk() => Play("sunk.wav");
 
-        public static void PlayWin() => PlaySystemSound(SystemSounds.Asterisk);
+        public static void PlayWin() => Play("win.wav");
 
-        public static void PlayLose() => PlaySystemSound(SystemSounds.Hand);
+        public static void PlayLose() => Play("lose.wav");
 
-        private static void PlaySystemSound(SystemSound sound)
+        private static void Play(string fileName)
         {
-            if (IsSoundEnabled)
+            var volume = SettingsService.EffectiveEffects;
+            if (!IsSoundEnabled || volume <= 0)
             {
-                sound.Play();
+                return;
             }
-        }
 
-        private static void PlayWav(string wavFileName)
-        {
-            if (!IsSoundEnabled) return;
+            var path = Path.Combine(SoundFolder, fileName);
+            if (!File.Exists(path))
+            {
+                Trace.TraceWarning($"Sound file is missing: {path}");
+                return;
+            }
 
-            try
+            if (!Players.TryGetValue(fileName, out var player))
             {
-                string wavPath = Path.Combine(SoundFolder, wavFileName);
-                if (File.Exists(wavPath))
-                {
-                    var player = new SoundPlayer(wavPath);
-                    player.Play();
-                }
+                player = new MediaPlayer();
+                player.Open(new Uri(path));
+                Players[fileName] = player;
             }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error playing sound: {ex.Message}");
-            }
+
+            player.Volume = volume;
+            player.Position = TimeSpan.Zero;
+            player.Play();
         }
     }
-}
+}

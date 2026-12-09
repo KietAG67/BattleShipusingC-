@@ -17,6 +17,7 @@ namespace BattleShip.Wpf.ViewModels
             SelectDifficultyCommand = new RelayCommand(SelectDifficulty);
             CancelDifficultyCommand = new RelayCommand(_ => IsDifficultyOpen = false);
             LeaderboardCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new LeaderboardViewModel(_navigationStore));
+            SettingsCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new SettingsViewModel(_navigationStore));
             ExitCommand = new RelayCommand(_ => System.Windows.Application.Current.Shutdown());
         }
 
@@ -33,6 +34,8 @@ namespace BattleShip.Wpf.ViewModels
         public ICommand CancelDifficultyCommand { get; }
 
         public ICommand LeaderboardCommand { get; }
+
+        public ICommand SettingsCommand { get; }
 
         public ICommand ExitCommand { get; }
 
