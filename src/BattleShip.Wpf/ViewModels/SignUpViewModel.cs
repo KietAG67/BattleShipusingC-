@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Input;
 using BattleShip.Infrastructure;
 using BattleShip.Wpf.Commands;
@@ -21,9 +22,12 @@ namespace BattleShip.Wpf.ViewModels
         {
             _navigationStore = navigationStore;
 
-            SignUpCommand = new RelayCommand(_ => SignUp());
+            var signUp = new AsyncRelayCommand(SignUpAsync, ShowUnexpectedError);
+            SignUpCommand = signUp;
             ToggleTermsCommand = new RelayCommand(_ => AgreeTerms = !AgreeTerms);
-            LoginCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new LoginViewModel(_navigationStore));
+            LoginCommand = new RelayCommand(
+                _ => _navigationStore.CurrentViewModel = new LoginViewModel(_navigationStore),
+                _ => !signUp.IsRunning);
         }
 
         public string Username
@@ -32,7 +36,7 @@ namespace BattleShip.Wpf.ViewModels
             set => SetField(ref _username, value ?? string.Empty);
         }
 
-        /// <summary>Hiện tại chỉ kiểm tra định dạng. Database chưa có cột Email (xem GHI_CHU_CHO_THANH_VIEN.md).</summary>
+        /// <summary>Email tài khoản (lưu vào cột dbo.Users.Email, dùng để đăng nhập hoặc khôi phục mật khẩu).</summary>
         public string Email
         {
             get => _email;
@@ -93,7 +97,7 @@ namespace BattleShip.Wpf.ViewModels
 
         public ICommand LoginCommand { get; }
 
-        private void SignUp()
+        private async Task SignUpAsync()
         {
             var validationError = Validate();
             if (validationError is not null)
@@ -102,7 +106,7 @@ namespace BattleShip.Wpf.ViewModels
                 return;
             }
 
-            var result = AppServices.Auth.Register(Username.Trim(), Password);
+            var result = await AppServices.Auth.RegisterAsync(Username.Trim(), Email.Trim(), Password);
             if (!result.Success)
             {
                 Show(result.Message, isError: true);
@@ -141,6 +145,12 @@ namespace BattleShip.Wpf.ViewModels
             }
 
             return null;
+        }
+
+        private void ShowUnexpectedError(Exception exception)
+        {
+            Trace.TraceError(exception.ToString());
+            Show("Something went wrong. Please try again.", isError: true);
         }
 
         private void Show(string message, bool isError)

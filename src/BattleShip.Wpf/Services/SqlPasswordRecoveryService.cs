@@ -14,8 +14,6 @@ namespace BattleShip.Wpf.Services
     /// </summary>
     public sealed class SqlPasswordRecoveryService : IPasswordRecoveryService
     {
-        private const string DbUnavailableMessage = "Cannot connect to the database. Check that SQL Server is running.";
-
         private readonly IUserRepository _users;
 
         public SqlPasswordRecoveryService(IUserRepository users)
@@ -23,11 +21,11 @@ namespace BattleShip.Wpf.Services
             _users = users;
         }
 
-        public AuthResult SendVerificationCode(string email)
+        public async Task<AuthResult> SendVerificationCodeAsync(string email)
         {
             try
             {
-                var result = Task.Run(() => _users.CreatePasswordResetCodeAsync(email)).GetAwaiter().GetResult();
+                var result = await Task.Run(() => _users.CreatePasswordResetCodeAsync(email));
                 if (!result.Success || string.IsNullOrEmpty(result.VerificationCode))
                 {
                     return new AuthResult(false, result.Message);
@@ -36,7 +34,7 @@ namespace BattleShip.Wpf.Services
                 var smtp = DatabaseConfig.LoadSmtpSettings();
                 if (smtp is not null)
                 {
-                    SendEmail(smtp, email.Trim(), result.VerificationCode);
+                    await SendEmailAsync(smtp, email.Trim(), result.VerificationCode);
                     return new AuthResult(
                         true,
                         $"Verification code sent to {email.Trim()} (valid for {UserRepository.ResetCodeLifetimeMinutes} minutes).");
@@ -49,7 +47,7 @@ namespace BattleShip.Wpf.Services
             catch (SqlException ex)
             {
                 Trace.TraceError(ex.ToString());
-                return new AuthResult(false, DbUnavailableMessage);
+                return new AuthResult(false, DatabaseErrors.Describe(ex));
             }
             catch (SmtpException ex)
             {
@@ -58,23 +56,21 @@ namespace BattleShip.Wpf.Services
             }
         }
 
-        public AuthResult ResetPassword(string email, string verificationCode, string newPassword)
+        public async Task<AuthResult> ResetPasswordAsync(string email, string verificationCode, string newPassword)
         {
             try
             {
-                var result = Task.Run(() => _users.ResetPasswordAsync(email, verificationCode, newPassword))
-                    .GetAwaiter()
-                    .GetResult();
+                var result = await Task.Run(() => _users.ResetPasswordAsync(email, verificationCode, newPassword));
                 return new AuthResult(result.Success, result.Message);
             }
             catch (SqlException ex)
             {
                 Trace.TraceError(ex.ToString());
-                return new AuthResult(false, DbUnavailableMessage);
+                return new AuthResult(false, DatabaseErrors.Describe(ex));
             }
         }
 
-        private static void SendEmail(SmtpSettings smtp, string toEmail, string verificationCode)
+        private static async Task SendEmailAsync(SmtpSettings smtp, string toEmail, string verificationCode)
         {
             using var message = new MailMessage(smtp.From, toEmail)
             {
@@ -95,7 +91,7 @@ namespace BattleShip.Wpf.Services
                 client.Credentials = new NetworkCredential(smtp.Username, smtp.Password ?? string.Empty);
             }
 
-            client.Send(message);
+            await client.SendMailAsync(message);
         }
     }
 }

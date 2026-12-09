@@ -209,6 +209,32 @@ public class GameSessionTests
         Assert.Empty(session.ShotHistory);
     }
 
+    [Fact]
+    public void SurrenderMakesTheBotWin()
+    {
+        var session = CreateReadySession();
+
+        Assert.True(session.Surrender());
+        Assert.Equal(GameStatus.BotWon, session.Status);
+        Assert.NotNull(session.FinishedAtUtc);
+    }
+
+    [Fact]
+    public void SurrenderAfterWinningDoesNotChangeTheResult()
+    {
+        var session = CreateReadySession();
+        for (var row = 0; row < Fleet.Default.Count; row++)
+        {
+            for (var col = 0; col < Fleet.Default[row].Length; col++)
+            {
+                session.PlayerShoot(new Cell(row, col));
+            }
+        }
+
+        Assert.False(session.Surrender());
+        Assert.Equal(GameStatus.PlayerWon, session.Status);
+    }
+
     private static GameSession CreateReadySession()
     {
         var session = new GameSession();

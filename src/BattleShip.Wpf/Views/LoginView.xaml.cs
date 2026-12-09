@@ -7,7 +7,17 @@ namespace BattleShip.Wpf.Views
         public LoginView()
         {
             InitializeComponent();
-            Loaded += (_, _) => UsernameBox.Focus();
+            Loaded += (_, _) =>
+            {
+                if (string.IsNullOrWhiteSpace(UsernameBox.Text))
+                {
+                    UsernameBox.Focus();
+                }
+                else
+                {
+                    PasswordBoxControl.Focus();
+                }
+            };
         }
     }
 }

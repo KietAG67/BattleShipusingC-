@@ -33,6 +33,18 @@ namespace BattleShip.Wpf.Resources
                     double noise = (Random.Shared.NextDouble() * 2 - 1) * 0.7;
                     return (Math.Sin(2 * Math.PI * freq * t) * 0.5 + noise) * Math.Pow(1 - t / dur, 1.5);
                 });
+
+                CreateWavIfMissing(Path.Combine(Sound.SoundFolder, "win.wav"), 0.60, (t, dur) =>
+                {
+                    double freq = t < 0.2 ? 523 : t < 0.4 ? 659 : 784;
+                    return Math.Sin(2 * Math.PI * freq * t) * 0.5 * (1 - t / dur);
+                });
+
+                CreateWavIfMissing(Path.Combine(Sound.SoundFolder, "lose.wav"), 0.60, (t, dur) =>
+                {
+                    double freq = t < 0.2 ? 392 : t < 0.4 ? 330 : 262;
+                    return Math.Sin(2 * Math.PI * freq * t) * 0.5 * (1 - t / dur);
+                });
             }
             catch (Exception ex)
             {

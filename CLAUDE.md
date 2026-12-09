@@ -9,7 +9,10 @@ dotnet restore
 dotnet build
 dotnet test
 dotnet run --project src/BattleShip.Wpf/BattleShip.Wpf.csproj
-sqlcmd -S .\SQLEXPRESS -E -i database\001_initial.sql   # khởi tạo database
+# khởi tạo database (003 chỉ seed tài khoản nhóm, tuỳ chọn)
+sqlcmd -S .\SQLEXPRESS -E -I -i database\001_initial.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\002_add_email_and_auth_tokens.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\004_reset_attempts_and_email_index.sql
 ```
 
 Trước khi tạo PR phải chạy: `dotnet restore`, `dotnet build`, `dotnet test`, `git diff --check`. Domain và Application build/test được mà không cần SQL Server.
@@ -37,7 +40,7 @@ Tài liệu chi tiết: `docs/context-architecture.md`, `docs/context-core-rules
 
 - Bàn 10x10. Hạm đội: Carrier 5, Battleship 4, Cruiser 3, Submarine 3, Destroyer 2.
 - Tàu đặt ngang/dọc; được chạm cạnh/góc; không chồng nhau, không vượt biên.
-- Không bắn lại ô cũ. Trúng thì được bắn tiếp, trượt thì đổi lượt. Mỗi lượt tối đa 30 giây (hết giờ tính là trượt).
+- Không bắn lại ô cũ. Trúng thì được bắn tiếp, trượt thì đổi lượt. Mỗi lượt tối đa 30 giây (hết giờ thì tự bắn ngẫu nhiên một ô chưa bắn; trúng tiếp tục lượt, trượt đổi lượt).
 - Tàu chìm khi mọi ô bị trúng; tiêu diệt cả hạm đội đối phương là thắng.
 - Bot không được đọc vị trí tàu ẩn của đối thủ. Chỉ dùng thông tin các phát bắn công khai.
 - Hard bot: probability heatmap + hunt-target + BFS gom vùng trúng. Không dùng Minimax (thông tin không đầy đủ).
@@ -75,7 +78,8 @@ Khi đổi luật, model dùng chung, interface hoặc schema: cập nhật tài
 
 ## Lưu ý trạng thái hiện tại
 
-- `Infrastructure` mới chỉ có cấu hình, chưa có repository SQL Server.
-- `GameSession` chưa có timer 30 giây; bot tự xếp tàu hiện nằm ở `RandomFleetPlacer` trong WPF.
-- WPF đã có các màn hình MVVM, nhưng đăng nhập dùng `FakeAuthService` và bảng xếp hạng là dữ liệu giả.
-- Bot Easy/Medium/Hard (`RandomBot`, `HuntTargetBot`, `ProbabilityBot`) hoàn thành ở nhánh `feature/domain-and-bots`; kiểm tra xem đã merge vào `dev` chưa trước khi dựa vào chúng.
+- Đăng nhập, đăng ký, quên mật khẩu, Remember me, lưu trận và bảng xếp hạng đã dùng SQL Server (`Infrastructure`); cần chạy đủ script `database/001`–`004` với `sqlcmd -I`.
+- `GameSession` đã có timer 30 giây (`TimeoutTurn`) và `Surrender`; bot tự xếp tàu vẫn nằm ở `RandomFleetPlacer` trong WPF.
+- Bot Easy/Medium/Hard (`EasyBot`, `MediumBot`, `HardBot`) đã có trong `Application`.
+- `tests/BattleShip.Wpf.Tests` kiểm tra ViewModel (cần Windows); `tests/BattleShip.Domain.Tests` kiểm tra Domain và Application.
+- Chưa làm: màn Loading (`LoadingView`) chưa gắn vào luồng; đổi ngôn ngữ chỉ áp dụng cho màn Cài đặt.

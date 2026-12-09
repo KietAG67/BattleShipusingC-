@@ -67,11 +67,13 @@ namespace BattleShip.Wpf.Views
             }
             else if (e.Key == Key.Escape)
             {
+                vm.SetPaused(true);
                 var answer = MessageBox.Show(
                     "Do you want to surrender and end this match?",
                     "BattleShip",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
+                vm.SetPaused(false);
 
                 if (answer == MessageBoxResult.Yes)
                 {

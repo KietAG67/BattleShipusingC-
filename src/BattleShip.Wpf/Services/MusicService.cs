@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Windows.Media;
 
@@ -16,7 +17,10 @@ public static class MusicService
         _started = true;
 
         var path = Path.Combine(Path.GetTempPath(), "battleship_music.wav");
-        WriteWav(path);
+        if (!EnsureWavFile(path))
+        {
+            return;
+        }
 
         Player.MediaEnded += (_, _) => { Player.Position = TimeSpan.Zero; Player.Play(); };
         Player.Open(new Uri(path));
@@ -24,14 +28,49 @@ public static class MusicService
         Player.Play();
     }
 
+    /// <summary>
+    /// Tạo file nhạc nếu chưa có. Bản app khác đang phát sẽ giữ file này nên không ghi đè được;
+    /// nội dung luôn giống nhau nên dùng luôn file đang có. Trả về false nếu không có file để phát.
+    /// </summary>
+    internal static bool EnsureWavFile(string path)
+    {
+        if (File.Exists(path) && new FileInfo(path).Length == WavSizeBytes)
+        {
+            return true;
+        }
+
+        try
+        {
+            WriteWav(path);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError(e.ToString());
+            return File.Exists(path);
+        }
+    }
+
     public static void UpdateVolume() => Player.Volume = SettingsService.EffectiveMusic;
+
+    private const double NoteSeconds = 0.4;
+    private const int HeaderBytes = 44;
+
+    private static readonly double[] Melody =
+    {
+        220, 262, 330, 262, 196, 247, 294, 247,
+        175, 220, 262, 220, 196, 247, 294, 330,
+    };
+
+    private static int SamplesPerNote => (int)(Rate * NoteSeconds);
+
+    private static long WavSizeBytes => HeaderBytes + (long)Melody.Length * SamplesPerNote * 2;
 
     private static void WriteWav(string path)
     {
-        double[] melody = { 220, 262, 330, 262, 196, 247, 294, 247,
-                            175, 220, 262, 220, 196, 247, 294, 330 };
-        const double noteSeconds = 0.4;
-        int perNote = (int)(Rate * noteSeconds);
+        var melody = Melody;
+        const double noteSeconds = NoteSeconds;
+        int perNote = SamplesPerNote;
         int dataBytes = melody.Length * perNote * 2;
 
         using var w = new BinaryWriter(File.Create(path));

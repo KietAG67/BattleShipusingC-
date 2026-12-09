@@ -5,6 +5,7 @@ using BattleShip.Application;
 using BattleShip.Infrastructure;
 using BattleShip.Domain;
 using BattleShip.Wpf.Commands;
+using BattleShip.Wpf.Resources;
 using BattleShip.Wpf.Services;
 
 namespace BattleShip.Wpf.ViewModels
@@ -15,7 +16,6 @@ namespace BattleShip.Wpf.ViewModels
     /// </summary>
     public class BattleViewModel : ViewModelBase
     {
-        private const int TurnSeconds = 30;
         private const int BotThinkMilliseconds = 800;
         private const int EndDelayMilliseconds = 1800;
         private const string UnexpectedErrorMessage = "Something went wrong. Please try again.";
@@ -27,11 +27,10 @@ namespace BattleShip.Wpf.ViewModels
         private readonly HashSet<Ship> _revealedEnemyShips = new();
 
         private CellViewModel? _selectedCell;
-        private int _playerShots;
-        private Task<long?>? _gameIdTask;
         private int _remaining;
         private bool _busy;
         private bool _closed;
+        private bool _paused;
         private string _turnLabel = "YOUR TURN";
         private string _timerText = "00:30";
         private string _statusMessage = string.Empty;
@@ -59,8 +58,6 @@ namespace BattleShip.Wpf.ViewModels
 
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += OnTick;
-
-            _gameIdTask = StartRecordingAsync();
 
             BeginPlayerTurn("Your turn: pick a cell on Enemy Waters, then press Fire.");
         }
@@ -166,7 +163,6 @@ namespace BattleShip.Wpf.ViewModels
 
             var target = _selectedCell!;
             var cell = target.Cell;
-            var label = target.Label;
 
             SetBusy(true);
             _timer.Stop();
@@ -174,37 +170,7 @@ namespace BattleShip.Wpf.ViewModels
             try
             {
                 var result = _session.PlayerShoot(cell);
-                _playerShots++;
-
-                await LaunchMissileAsync(fromPlayer: true, cell);
-                if (_closed)
-                {
-                    return;
-                }
-
-                ClearSelection();
-                EnemyBoard.Refresh(_session.BotBoard, revealShips: false);
-                RevealSunkShips();
-
-                switch (result)
-                {
-                    case ShotResult.GameOver:
-                        await EndAsync(playerWon: true);
-                        break;
-                    case ShotResult.Miss:
-                        StatusMessage = $"{label}: miss. Enemy turn.";
-                        await BotTurnAsync();
-                        break;
-                    case ShotResult.Sunk:
-                        BeginPlayerTurn($"{label}: hit! You sank an enemy ship. Fire again!");
-                        break;
-                    case ShotResult.Hit:
-                        BeginPlayerTurn($"{label}: hit! Fire again!");
-                        break;
-                    default:
-                        BeginPlayerTurn($"{label} was already fired at. Pick another cell.");
-                        break;
-                }
+                await CompletePlayerShotAsync(cell, result, fromTimeout: false);
             }
             finally
             {
@@ -213,6 +179,47 @@ namespace BattleShip.Wpf.ViewModels
                 {
                     RefreshFireState();
                 }
+            }
+        }
+
+        /// <summary>Hiển thị kết quả một phát bắn của người chơi, dù bắn tay hay tự bắn khi hết giờ.</summary>
+        private async Task CompletePlayerShotAsync(Cell cell, ShotResult result, bool fromTimeout)
+        {
+            var label = Label(cell);
+            var prefix = fromTimeout ? $"Time is up! Auto-fired at {label}" : label;
+
+            await LaunchMissileAsync(fromPlayer: true, cell);
+            if (_closed)
+            {
+                return;
+            }
+
+            ClearSelection();
+            EnemyBoard.Refresh(_session.BotBoard, revealShips: false);
+            RevealSunkShips();
+
+            switch (result)
+            {
+                case ShotResult.GameOver:
+                    Sound.PlaySunk();
+                    await EndAsync(playerWon: true);
+                    break;
+                case ShotResult.Miss:
+                    Sound.PlayMiss();
+                    StatusMessage = $"{prefix}: miss. Enemy turn.";
+                    await BotTurnAsync();
+                    break;
+                case ShotResult.Sunk:
+                    Sound.PlaySunk();
+                    BeginPlayerTurn($"{prefix}: hit! You sank an enemy ship. Fire again!");
+                    break;
+                case ShotResult.Hit:
+                    Sound.PlayHit();
+                    BeginPlayerTurn($"{prefix}: hit! Fire again!");
+                    break;
+                default:
+                    BeginPlayerTurn($"{label} was already fired at. Pick another cell.");
+                    break;
             }
         }
 
@@ -242,6 +249,7 @@ namespace BattleShip.Wpf.ViewModels
                 }
 
                 PlayerBoard.Refresh(_session.PlayerBoard, revealShips: true);
+                PlayShotSound(result);
 
                 if (result == ShotResult.GameOver)
                 {
@@ -269,7 +277,7 @@ namespace BattleShip.Wpf.ViewModels
 
         private void BeginPlayerTurn(string message)
         {
-            _remaining = TurnSeconds;
+            _remaining = GameSession.TurnTimeLimitSeconds;
             UpdateTimerText();
             TurnLabel = "YOUR TURN";
             StatusMessage = message;
@@ -282,9 +290,12 @@ namespace BattleShip.Wpf.ViewModels
             RefreshFireState();
         }
 
-        private void OnTick(object? sender, EventArgs e)
+        /// <summary>Tạm dừng đồng hồ lượt, ví dụ khi hộp thoại đầu hàng đang mở (DispatcherTimer vẫn chạy trong hộp thoại).</summary>
+        public void SetPaused(bool paused) => _paused = paused;
+
+        internal void OnTick(object? sender, EventArgs e)
         {
-            if (_busy || _closed)
+            if (_busy || _closed || _paused)
             {
                 return;
             }
@@ -294,32 +305,33 @@ namespace BattleShip.Wpf.ViewModels
 
             if (_remaining <= 0)
             {
-                _timer.Stop();
                 _ = OnTimeoutAsync();
             }
         }
 
-        private async Task OnTimeoutAsync()
+        /// <summary>Hết 30 giây: tự bắn một ô ngẫu nhiên (luật nằm trong GameSession.TimeoutTurn).</summary>
+        internal async Task OnTimeoutAsync()
         {
+            if (_closed || _session.Status != GameStatus.InProgress || !_session.IsPlayerTurn)
+            {
+                return;
+            }
+
+            _timer.Stop();
             SetBusy(true);
             try
             {
                 ClearSelection();
-#if HAS_TURN_TIMEOUT
-                // Cần Sỹ thêm GameSession.TimeoutTurn(): coi như bắn trượt và chuyển lượt cho bot.
-                _session.TimeoutTurn();
-                StatusMessage = "Time is up! You lose your turn.";
-                await BotTurnAsync();
-#else
-                // GameSession hiện chưa có hàm đổi lượt khi hết giờ nên UI chỉ báo và cho đếm lại 30 giây.
-                BeginPlayerTurn("Time is up!");
-                await Task.CompletedTask;
-#endif
+                var outcome = _session.TimeoutTurn();
+                await CompletePlayerShotAsync(outcome.Target, outcome.Result, fromTimeout: true);
             }
             catch (Exception ex)
             {
                 Trace.TraceError(ex.ToString());
-                StatusMessage = UnexpectedErrorMessage;
+                if (!_closed)
+                {
+                    BeginPlayerTurn(UnexpectedErrorMessage);
+                }
             }
             finally
             {
@@ -339,6 +351,15 @@ namespace BattleShip.Wpf.ViewModels
         private async Task EndAsync(bool playerWon)
         {
             _timer.Stop();
+            if (playerWon)
+            {
+                Sound.PlayWin();
+            }
+            else
+            {
+                Sound.PlayLose();
+            }
+
             TurnLabel = playerWon ? "VICTORY" : "DEFEAT";
             TimerText = "--:--";
             StatusMessage = playerWon
@@ -353,20 +374,21 @@ namespace BattleShip.Wpf.ViewModels
 
             Close();
             _ = SaveGameAsync(playerWon);
-            _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, playerWon, _playerShots, Difficulty);
+            _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, playerWon, _session.PlayerShotCount, Difficulty);
         }
 
         /// <summary>Đầu hàng (phím Esc trong BattleView): tính là thua.</summary>
         public void Surrender()
         {
-            if (_closed)
+            // Trận đã ngã ngũ (đang chờ chuyển màn) thì đầu hàng không đổi được kết quả.
+            if (_closed || !_session.Surrender())
             {
                 return;
             }
 
             Close();
             _ = SaveGameAsync(playerWon: false);
-            _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, false, _playerShots, Difficulty);
+            _navigationStore.CurrentViewModel = new ResultViewModel(_navigationStore, false, _session.PlayerShotCount, Difficulty);
         }
 
         private void Close()
@@ -379,46 +401,31 @@ namespace BattleShip.Wpf.ViewModels
 
         // ---------- lưu trận vào database ----------
 
-        /// <summary>Tạo bản ghi ván đấu. Không có người đăng nhập hoặc DB lỗi thì bỏ qua, game vẫn chơi được.</summary>
-        private async Task<long?> StartRecordingAsync()
-        {
-            if (AppServices.CurrentUserId is not int userId)
-            {
-                return null;
-            }
-
-            try
-            {
-                return await AppServices.Games.CreateGameAsync(userId, Difficulty, DateTime.UtcNow);
-            }
-            catch (Exception ex)
-            {
-                Trace.TraceError(ex.ToString());
-                return null;
-            }
-        }
-
+        /// <summary>
+        /// Chỉ lưu khi trận đã kết thúc, nên thoát giữa trận không để lại bản ghi dở.
+        /// Không có người đăng nhập hoặc DB lỗi thì bỏ qua, game vẫn chơi được.
+        /// </summary>
         private async Task SaveGameAsync(bool playerWon)
         {
-            if (_gameIdTask is null)
+            if (AppServices.CurrentUserId is not int userId)
             {
                 return;
             }
 
             try
             {
-                var gameId = await _gameIdTask;
-                if (gameId is not long id)
-                {
-                    return;
-                }
+                var finishedAtUtc = _session.FinishedAtUtc ?? DateTime.UtcNow;
+                var gameId = await AppServices.Games.CreateGameAsync(
+                    userId,
+                    Difficulty,
+                    _session.StartedAtUtc ?? finishedAtUtc);
 
-                await AppServices.Shots.AddShotsBatchAsync(id, _session.ShotHistory.ToList());
+                await AppServices.Shots.AddShotsBatchAsync(gameId, _session.ShotHistory.ToList());
                 await AppServices.Games.CompleteGameAsync(
-                    id,
+                    gameId,
                     playerWon ? GameRepository.PlayerWonResult : GameRepository.BotWonResult,
                     _session.PlayerShotCount,
-                    DateTime.UtcNow);
+                    finishedAtUtc);
             }
             catch (Exception ex)
             {
@@ -427,6 +434,22 @@ namespace BattleShip.Wpf.ViewModels
         }
 
         // ---------- tiện ích ----------
+
+        private static void PlayShotSound(ShotResult result)
+        {
+            switch (result)
+            {
+                case ShotResult.Miss:
+                    Sound.PlayMiss();
+                    break;
+                case ShotResult.Hit:
+                    Sound.PlayHit();
+                    break;
+                case ShotResult.Sunk:
+                    Sound.PlaySunk();
+                    break;
+            }
+        }
 
         private void RevealSunkShips()
         {

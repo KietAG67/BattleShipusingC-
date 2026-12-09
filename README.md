@@ -28,7 +28,9 @@ Kiểm tra: `dotnet --version`, `git --version`.
 ```powershell
 git clone https://github.com/KietAG67/BattleShipusingC-.git
 cd BattleShipusingC-
-sqlcmd -S .\SQLEXPRESS -E -i database\001_initial.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\001_initial.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\002_add_email_and_auth_tokens.sql
+sqlcmd -S .\SQLEXPRESS -E -I -i database\004_reset_attempts_and_email_index.sql
 dotnet restore
 dotnet build
 dotnet run --project src/BattleShip.Wpf/BattleShip.Wpf.csproj
@@ -48,7 +50,7 @@ Bot: Easy=random; Medium=Hunt-Target; Hard=constraint/backtracking + probability
 ```text
 src/  BattleShip.Domain | BattleShip.Application | BattleShip.Infrastructure | BattleShip.Wpf
 tests/BattleShip.Domain.Tests
-database/001_initial.sql
+database/001_initial.sql ... 004_reset_attempts_and_email_index.sql
 docs/context-architecture.md | context-core-rules.md | context-task-module.md | database.md
 ```
 

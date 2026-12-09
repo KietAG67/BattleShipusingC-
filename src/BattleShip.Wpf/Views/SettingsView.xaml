@@ -10,7 +10,7 @@
 
         <DockPanel Margin="0,0,24,0">
             <TextBlock DockPanel.Dock="Top" Text="{DynamicResource S_Title}" FontSize="28" Margin="0,0,0,20"/>
-            <Button DockPanel.Dock="Bottom" Content="{DynamicResource S_Back}" Padding="8" Click="Back_Click"/>
+            <Button DockPanel.Dock="Bottom" Content="{DynamicResource S_Back}" Padding="8" Command="{Binding BackCommand}"/>
             <ListBox x:Name="Menu" SelectedIndex="0" Margin="0,0,0,16">
                 <ListBoxItem Content="{DynamicResource S_Language}" Padding="10"/>
                 <ListBoxItem Content="{DynamicResource S_Audio}" Padding="10"/>
@@ -41,7 +41,7 @@
                     <Slider Maximum="100" Value="{Binding Music}" Margin="0,4,0,16"/>
                     <TextBlock Text="{DynamicResource S_Effects}" Foreground="White"/>
                     <Slider Maximum="100" Value="{Binding Effects}" Margin="0,4,0,24"/>
-                    <Button Content="{DynamicResource S_Reset}" HorizontalAlignment="Left" Padding="12,6" Click="Reset_Click"/>
+                    <Button Content="{DynamicResource S_Reset}" HorizontalAlignment="Left" Padding="12,6" Command="{Binding ResetCommand}"/>
                 </StackPanel>
             </TabItem>
         </TabControl>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Input;
 using BattleShip.Wpf.Commands;
 using BattleShip.Wpf.Helpers;
@@ -18,8 +19,11 @@ namespace BattleShip.Wpf.ViewModels
             _navigationStore = navigationStore;
             _passwordRecovery = passwordRecovery;
 
-            SendResetLinkCommand = new RelayCommand(_ => SendResetLink());
-            LoginCommand = new RelayCommand(_ => _navigationStore.CurrentViewModel = new LoginViewModel(_navigationStore));
+            var send = new AsyncRelayCommand(SendResetLinkAsync, ShowUnexpectedError);
+            SendResetLinkCommand = send;
+            LoginCommand = new RelayCommand(
+                _ => _navigationStore.CurrentViewModel = new LoginViewModel(_navigationStore),
+                _ => !send.IsRunning);
         }
 
         public string Email
@@ -44,7 +48,7 @@ namespace BattleShip.Wpf.ViewModels
 
         public ICommand LoginCommand { get; }
 
-        private void SendResetLink()
+        private async Task SendResetLinkAsync()
         {
             var email = Email.Trim();
             if (!EmailValidator.IsValid(email))
@@ -53,14 +57,24 @@ namespace BattleShip.Wpf.ViewModels
                 return;
             }
 
-            var result = _passwordRecovery.SendVerificationCode(email);
+            var result = await _passwordRecovery.SendVerificationCodeAsync(email);
             if (!result.Success)
             {
                 Show(result.Message, isError: true);
                 return;
             }
 
-            _navigationStore.CurrentViewModel = new ResetPasswordViewModel(_navigationStore, _passwordRecovery, email);
+            _navigationStore.CurrentViewModel = new ResetPasswordViewModel(
+                _navigationStore,
+                _passwordRecovery,
+                email,
+                result.Message);
+        }
+
+        private void ShowUnexpectedError(Exception exception)
+        {
+            Trace.TraceError(exception.ToString());
+            Show("Something went wrong. Please try again.", isError: true);
         }
 
         private void Show(string message, bool isError)

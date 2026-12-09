@@ -106,6 +106,19 @@ public sealed class GameSession
     public bool TryTimeoutTurn(DateTime? currentUtc = null, Random? random = null) =>
         TryTimeoutTurn(out _, currentUtc, random);
 
+    /// <summary>
+    /// Người chơi đầu hàng: tính là bot thắng. Trả về false và không đổi gì nếu trận chưa bắt đầu hoặc đã kết thúc.
+    /// </summary>
+    public bool Surrender()
+    {
+        if (Status != GameStatus.InProgress)
+            return false;
+
+        Status = GameStatus.BotWon;
+        FinishedAtUtc = DateTime.UtcNow;
+        return true;
+    }
+
     public void Reset()
     {
         PlayerBoard = new Board();
